@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Zone</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101323;color:white;
+ font-family:Arial,sans-serif;padding:22px;
+}
+header{margin-bottom:25px}
+h1{font-size:28px;margin-bottom:5px}
+p{color:#aeb5ca}
+.id-box{
+ background:#202741;padding:18px;border-radius:15px;
+ margin-bottom:28px;
+}
+.id-row{display:flex;justify-content:space-between;align-items:center}
+.id{font-size:20px;font-weight:bold;letter-spacing:2px}
+button{
+ border:0;border-radius:9px;padding:11px 15px;
+ background:#7458ff;color:white;font-weight:bold;
+ cursor:pointer;
+}
+h2{font-size:19px;margin-bottom:15px}
+.games{
+ display:grid;grid-template-columns:1fr 1fr;gap:15px;
+}
+.game{
+ background:#202741;border-radius:16px;
+ padding:18px 12px;min-height:135px;
+ cursor:pointer;text-align:center;
+ border:1px solid #303957;
+}
+.game .emoji{font-size:42px}
+.game h3{margin:10px 0 5px}
+.game p{font-size:12px;margin:0}
+.connect{
+ margin-top:27px;background:#202741;
+ padding:18px;border-radius:15px;
+}
+input{
+ width:100%;padding:14px;border-radius:9px;
+ border:1px solid #46516e;background:#11182b;
+ color:white;margin:12px 0;
+}
+.connect button{width:100%}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🎮 Game Zone</h1>
+<p>Your private gaming world.</p>
+</header>
+
+<div class="id-box">
+<p>YOUR SPECIAL USER ID</p>
+<div class="id-row">
+<div class="id" id="specialId">Loading...</div>
+<button onclick="copyID()">COPY</button>
+</div>
+</div>
+
+<h2>🎯 Choose Your Game</h2>
+
+<div class="games">
+<div class="game" onclick="openGame('Tic-Tac-Toe')">
+<div class="emoji">⭕</div>
+<h3>Tic-Tac-Toe</h3>
+<p>Challenge your opponent</p>
+</div>
+
+<div class="game" onclick="openGame('Fruit Slice')">
+<div class="emoji">🍉</div>
+<h3>Fruit Slice</h3>
+<p>Slice the colourful fruits</p>
+</div>
+
+<div class="game" onclick="openGame('Riddles')">
+<div class="emoji">🧩</div>
+<h3>Riddles</h3>
+<p>Test your brain</p>
+</div>
+</div>
+
+<div class="connect">
+<h2>🔗 Connect With Friend</h2>
+<p>Enter your friend's Special User ID.</p>
+<input id="friendId" placeholder="Enter Special User ID">
+<button onclick="connectFriend()">CONNECT</button>
+</div>
+
+<script>
+let id = localStorage.getItem("gameZoneID");
+
+if (!id) {
+ id = "GA" + Math.floor(100000 + Math.random() * 900000);
+ localStorage.setItem("gameZoneID", id);
+}
+
+document.getElementById("specialId").textContent = id;
+
+function copyID(){
+ navigator.clipboard.writeText(id);
+ alert("Special User ID copied!");
+}
+
+function openGame(game){
+ alert(game + " will be added in the next development step!");
+}
+
+function connectFriend(){
+ const friend = document.getElementById("friendId").value.trim();
+
+ if(!friend){
+  alert("Please enter your friend's Special User ID.");
+  return;
+ }
+
+ if(friend === id){
+  alert("You cannot connect to yourself!");
+  return;
+ }
+
+ alert("Friend connection will be implemented next.");
+}
+</script>
+
+</body>
+</html>
