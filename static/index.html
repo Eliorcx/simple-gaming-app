@@ -30,6 +30,7 @@ input{width:100%;padding:14px;border-radius:9px;border:1px solid #46516e;backgro
 </style>
 </head>
 <body>
+
 <header>
 <h1>🎮 Gamers Arena</h1>
 <p>Your games. Your friends. Your arena.</p>
@@ -120,6 +121,7 @@ input{width:100%;padding:14px;border-radius:9px;border:1px solid #46516e;backgro
 </div>
 
 <script>
+/* SOCKET.IO CONNECTION */
 const socket = typeof io !== "undefined"
   ? io()
   : {connected:false,emit:()=>{},on:()=>{}};
@@ -311,7 +313,6 @@ function cellClick(index){
     if(move!==-1) board[move]="O";
     drawBoard();
     gameActive=true;
-
     if(checkLocalEnd()) return;
     document.getElementById("status").textContent="Your turn";
   },450);
@@ -321,14 +322,12 @@ function bestComputerMove(){
   const empty=board.map((v,i)=>v===""?i:-1).filter(i=>i!==-1);
   if(!empty.length) return -1;
 
-  // Take a winning move if available.
   for(const i of empty){
     board[i]="O";
     if(getLocalWinner()) return i;
     board[i]="";
   }
 
-  // Block the player's winning move.
   for(const i of empty){
     board[i]="X";
     if(getLocalWinner()) { board[i]=""; return i; }
@@ -402,6 +401,7 @@ socket.on("board_update",data=>{
         document.querySelectorAll(".cell")[i].style.background="#3b6c61";
       });
     }
+
     if(data.players[0]===myID){
       setTimeout(()=>socket.emit("next_round",{room:currentRoom}),2200);
     }
@@ -467,6 +467,7 @@ function startFruit(){
   document.getElementById("fruitMessage").textContent="Tap the fruits!";
   const area=document.getElementById("fruitArea");
   area.innerHTML="";
+
   fruitTimer=setInterval(()=>{
     const fruit=document.createElement("span");
     const choices=["🍉","🍊","🍎","🍌","🍍","🍓","🥝","🍇"];
@@ -520,4 +521,4 @@ function checkRiddle(){
 }
 </script>
 </body>
-</html>
+  </html>
