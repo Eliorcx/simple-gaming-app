@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,496 +5,517 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gamers Arena</title>
 <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-
 <style>
-* { box-sizing:border-box; margin:0; padding:0; }
-body {
-  background:#090d1b; color:white;
-  font-family:Arial,sans-serif; padding:18px;
-}
-header { margin:12px 0 25px; }
-header h1 { color:#8b7bff; font-size:28px; }
-header p { color:#aab1c8; margin-top:7px; }
-.panel {
-  background:#151c31; border:1px solid #283452;
-  border-radius:17px; padding:18px; margin-bottom:17px;
-}
-.id {
-  font-size:23px; color:#8b7bff;
-  font-weight:bold; margin:12px 0; word-break:break-word;
-}
-button {
-  border:0; border-radius:10px; padding:12px 16px;
-  background:#7564ff; color:white; font-weight:bold;
-  cursor:pointer; margin:5px 3px 5px 0;
-}
-.secondary { background:#293550; }
-input {
-  width:100%; padding:13px; margin:10px 0;
-  background:#0b1224; border:1px solid #354365;
-  border-radius:10px; color:white; font-size:15px;
-}
-.game-grid {
-  display:grid; grid-template-columns:repeat(2,1fr);
-  gap:12px; margin-top:15px;
-}
-.game {
-  background:#202b48; border:1px solid #344365;
-  border-radius:14px; padding:20px 10px;
-  text-align:center; cursor:pointer;
-}
-.emoji { font-size:35px; display:block; margin-bottom:9px; }
-.hidden { display:none!important; }
-.small { color:#aab1c8; font-size:13px; }
-#status { color:#aab1c8; margin-top:10px; font-size:14px; }
-#board {
-  display:grid; grid-template-columns:repeat(3,1fr);
-  gap:8px; max-width:310px; margin:20px auto;
-}
-.cell {
-  aspect-ratio:1; background:#202b48;
-  border:1px solid #45577e; border-radius:12px;
-  display:grid; place-items:center; font-size:42px;
-  font-weight:bold; cursor:pointer;
-}
-#fruitArea {
-  min-height:260px; display:flex; flex-wrap:wrap;
-  justify-content:center; align-items:center; gap:18px;
-  touch-action:manipulation;
-}
-.fruit { font-size:55px; cursor:pointer; user-select:none; }
+*{box-sizing:border-box}
+body{margin:0;background:#101322;color:white;font-family:Arial,sans-serif}
+header{padding:22px 18px;background:#191f35}
+h1{margin:0;font-size:25px}
+header p{color:#aab3ca;margin-bottom:0}
+main{padding:18px;max-width:650px;margin:auto}
+.card{background:#1b2239;padding:18px;border-radius:15px;margin:14px 0}
+button{border:0;border-radius:10px;padding:13px 16px;background:#6c5ce7;color:white;font-weight:bold;cursor:pointer;margin:5px 3px}
+button.secondary{background:#303b59}
+button:disabled{opacity:.4}
+input{width:100%;padding:14px;border-radius:9px;border:1px solid #46516e;background:#11182b;color:white;margin:8px 0}
+.small{color:#aab3ca;font-size:13px}
+.hidden{display:none!important}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:360px;margin:20px auto}
+.cell{height:100px;background:#293451;border-radius:12px;display:grid;place-items:center;font-size:42px;font-weight:bold}
+#status{text-align:center;min-height:28px;color:#c9c6ff}
+#fruitArea{height:300px;background:#18213a;border-radius:14px;position:relative;overflow:hidden;touch-action:manipulation}
+.fruit{position:absolute;font-size:43px;cursor:pointer;user-select:none}
+#riddleAnswer{margin-top:10px}
 </style>
 </head>
-
 <body>
 <header>
-  <h1>🎮 Gamers Arena</h1>
-  <p>Play, challenge your friends and have fun.</p>
+<h1>🎮 Gamers Arena</h1>
+<p>Your games. Your friends. Your arena.</p>
 </header>
 
+<main>
 <section id="dashboard">
-  <div class="panel">
-    <h3>Your Special User ID</h3>
-    <div class="id" id="userID">Loading...</div>
-    <button onclick="copyID()">Copy ID</button>
-    <p class="small">Share this ID with your friends to connect.</p>
-  </div>
+<div class="card">
+<h2>My Dashboard</h2>
+<p class="small">Your Special User ID</p>
+<h2 id="myID">Connecting...</h2>
+<button onclick="copyID()">Copy Special ID</button>
+<p class="small" id="connectionStatus">Connecting to game server...</p>
+</div>
 
-  <div class="panel">
-    <h3>🎯 Games</h3>
-    <div class="game-grid">
-      <div class="game" onclick="startTic(false)">
-        <span class="emoji">⭕</span>
-        Tic-Tac-Toe
-        <p class="small">Play against the computer</p>
-      </div>
-      <div class="game" onclick="startFruit()">
-        <span class="emoji">🍉</span>
-        Fruit Slice
-        <p class="small">Tap the fruits</p>
-      </div>
-      <div class="game" onclick="startRiddle()">
-        <span class="emoji">🧠</span>
-        Riddles
-        <p class="small">Test your brain</p>
-      </div>
-    </div>
-  </div>
+<div class="card">
+<h3>🎮 Games</h3>
+<div class="row">
+<button onclick="startAI()">Tic-Tac-Toe</button>
+<button onclick="showFruit()">Fruit Slice</button>
+<button onclick="showRiddle()">Riddles</button>
+</div>
+</div>
 
-  <div class="panel">
-    <h3>👥 Connect With A Friend</h3>
-    <input id="friendID" placeholder="Enter friend's Special User ID">
-    <button onclick="connectFriend()">Find Friend</button>
-    <p id="connectStatus"></p>
-  </div>
+<div class="card">
+<h3>👥 Play with a Friend</h3>
+<p class="small">Enter your friend's Special User ID to find them.</p>
+<input id="friendID" placeholder="Example: GA123456" maxlength="8">
+<button onclick="findFriend()">Find Friend</button>
+<p id="friendMessage" class="small"></p>
+<button id="inviteButton" class="hidden" onclick="sendInvite()">Invite to Tic-Tac-Toe</button>
+</div>
 </section>
 
 <section id="ticScreen" class="hidden">
-  <div class="panel">
-    <h2>⭕ Tic-Tac-Toe</h2>
-    <p id="ticStatus">Your turn</p>
-    <div id="board"></div>
-    <p id="ticResult"></p>
-    <button class="secondary" onclick="goHome()">Back to Games</button>
-  </div>
+<div class="card">
+<h2>⭕ Tic-Tac-Toe</h2>
+<p id="gameMode" class="small">Playing against the computer</p>
+<p id="scoreText" class="small"></p>
+<div id="status">Your turn</div>
+<div id="board">
+<div class="cell" onclick="cellClick(0)"></div>
+<div class="cell" onclick="cellClick(1)"></div>
+<div class="cell" onclick="cellClick(2)"></div>
+<div class="cell" onclick="cellClick(3)"></div>
+<div class="cell" onclick="cellClick(4)"></div>
+<div class="cell" onclick="cellClick(5)"></div>
+<div class="cell" onclick="cellClick(6)"></div>
+<div class="cell" onclick="cellClick(7)"></div>
+<div class="cell" onclick="cellClick(8)"></div>
+</div>
+<button class="secondary" onclick="goHome()">Back to Dashboard</button>
+</div>
 </section>
 
 <section id="fruitScreen" class="hidden">
-  <div class="panel">
-    <h2>🍉 Fruit Slice</h2>
-    <p>Tap the fruits to score points!</p>
-    <h3>Score: <span id="fruitScore">0</span></h3>
-    <div id="fruitArea"></div>
-    <button onclick="startFruit()">Play Again</button>
-    <button class="secondary" onclick="goHome()">Back</button>
-  </div>
+<div class="card">
+<h2>🍉 Fruit Slice</h2>
+<p>Score: <b id="fruitScore">0</b></p>
+<p class="small">Tap the fruits to slice them!</p>
+<div id="fruitArea"></div>
+<p id="fruitMessage"></p>
+<button onclick="startFruit()">Start / Restart</button>
+<button class="secondary" onclick="goHome()">Back</button>
+</div>
 </section>
 
 <section id="riddleScreen" class="hidden">
-  <div class="panel">
-    <h2>🧠 Riddles</h2>
-    <p id="riddleQuestion"></p>
-    <input id="riddleAnswer" placeholder="Your answer">
-    <button onclick="checkRiddle()">Submit Answer</button>
-    <p id="riddleResult"></p>
-    <button class="secondary" onclick="nextRiddle()">Next Riddle</button>
-    <button class="secondary" onclick="goHome()">Back</button>
-  </div>
+<div class="card">
+<h2>🧠 Riddles</h2>
+<p id="riddleQuestion"></p>
+<input id="riddleAnswer" placeholder="Type your answer">
+<button onclick="checkRiddle()">Submit Answer</button>
+<button class="secondary" onclick="nextRiddle()">Next Riddle</button>
+<p id="riddleMessage"></p>
+<button class="secondary" onclick="goHome()">Back</button>
+</div>
 </section>
+</main>
+
+<div id="incomingPopup" class="hidden" style="position:fixed;inset:0;background:#000c;display:grid;place-items:center;padding:20px">
+<div class="card" style="width:100%;max-width:400px">
+<h2>🎮 Game Invitation</h2>
+<p id="incomingText"></p>
+<button onclick="acceptInvite()">Accept</button>
+<button class="secondary" onclick="declineInvite()">Decline</button>
+</div>
+</div>
 
 <script>
-// Safely initialize Socket.IO.
-// The ChatGPT preview may not load external scripts.
 const socket = typeof io !== "undefined"
   ? io()
-  : {
-      connected:false,
-      emit:() => {},
-      on:() => {}
-    };
+  : {connected:false,emit:()=>{},on:()=>{}};
 
-const multiplayerAvailable = typeof io !== "undefined";
+let myID = localStorage.getItem("ga_special_id") || "";
+let targetFriend = "";
+let incomingInvitation = "";
+let currentRoom = "";
+let mySymbol = "";
+let opponentID = "";
+let multiplayer = false;
+let board = Array(9).fill("");
+let gameActive = false;
+let aiScore = 0;
+let playerScore = 0;
+let fruitScore = 0;
+let fruitTimer = null;
+let currentRiddle = null;
 
-let myID = localStorage.getItem("gameZoneID");
+const riddles = [
+["What has keys but cannot open locks?","piano"],
+["What gets wetter as it dries?","towel"],
+["What has a face and two hands but no arms?","clock"],
+["What has one eye but cannot see?","needle"],
+["What goes up but never comes down?","age"],
+["What has a neck but no head?","bottle"],
+["What has many teeth but cannot bite?","comb"],
+["What can travel around the world while staying in one corner?","stamp"],
+["What has words but never speaks?","book"],
+["What has legs but cannot walk?","table"],
+["What belongs to you but other people use it more?","name"],
+["What has a ring but no finger?","telephone"],
+["What comes down but never goes up?","rain"],
+["What has a head and a tail but no body?","coin"],
+["What can you catch but not throw?","cold"],
+["What is full of holes but still holds water?","sponge"],
+["What has cities but no houses?","map"],
+["What runs but never walks?","river"],
+["What has four wheels and flies?","garbage truck"],
+["What begins with T, ends with T and has T in it?","teapot"],
+["What can fill a room but takes up no space?","light"],
+["What has branches but no fruit, trunk or leaves?","bank"],
+["What has an end but no beginning?","stick"],
+["What is always in front of you but cannot be seen?","future"],
+["What goes through towns and over hills but never moves?","road"]
+];
 
-if (!myID) {
-  myID = "GA" + Math.floor(100000 + Math.random() * 900000);
-  localStorage.setItem("gameZoneID",myID);
+function showOnly(id){
+  ["dashboard","ticScreen","fruitScreen","riddleScreen"].forEach(x=>
+    document.getElementById(x).classList.add("hidden"));
+  document.getElementById(id).classList.remove("hidden");
 }
 
-document.getElementById("userID").textContent = myID;
+function goHome(){
+  multiplayer = false;
+  currentRoom = "";
+  gameActive = false;
+  showOnly("dashboard");
+}
 
-socket.on("connect",() => {
+function copyID(){
+  if(myID) navigator.clipboard.writeText(myID);
+}
+
+socket.on("connect",()=>{
+  document.getElementById("connectionStatus").textContent="Connected to game server";
   socket.emit("register",{user_id:myID});
 });
 
-function copyID() {
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(myID)
-      .then(() => alert("Your ID has been copied!"))
-      .catch(() => alert("Your ID is: " + myID));
-  } else {
-    alert("Your ID is: " + myID);
-  }
-}
-
-function hideScreens() {
-  ["dashboard","ticScreen","fruitScreen","riddleScreen"]
-    .forEach(id => document.getElementById(id).classList.add("hidden"));
-}
-
-function goHome() {
-  hideScreens();
-  document.getElementById("dashboard").classList.remove("hidden");
-}
-
-function connectFriend() {
-  const friendID = document.getElementById("friendID").value.trim();
-  const status = document.getElementById("connectStatus");
-
-  if (!friendID) {
-    status.textContent = "Enter your friend's ID first.";
-    return;
-  }
-
-  if (!multiplayerAvailable || !socket.connected) {
-    status.textContent = "Multiplayer server is not connected yet.";
-    return;
-  }
-
-  socket.emit("connect_friend",{
-    user_id:myID,
-    friend_id:friendID
-  });
-
-  status.textContent = "Searching for friend...";
-}
-
-socket.on("friend_found",() => {
-  document.getElementById("connectStatus").textContent =
-    "Friend found! Multiplayer invitation support is being prepared.";
+socket.on("disconnect",()=>{
+  document.getElementById("connectionStatus").textContent="Disconnected. Reconnecting...";
 });
 
-socket.on("friend_not_found",() => {
-  document.getElementById("connectStatus").textContent =
-    "Friend is not online or the ID is incorrect.";
+socket.on("registered",data=>{
+  myID=data.user_id;
+  localStorage.setItem("ga_special_id",myID);
+  document.getElementById("myID").textContent=myID;
 });
 
-let board = Array(9).fill("");
-let gameActive = false;
-let multiplayer = false;
-let mySymbol = "X";
-let currentTurn = "X";
+socket.on("error_message",data=>{
+  alert(data.message || "Something went wrong.");
+});
 
-function startTic(isMultiplayer) {
-  hideScreens();
-  document.getElementById("ticScreen").classList.remove("hidden");
-
-  multiplayer = isMultiplayer;
-  gameActive = true;
-  board = Array(9).fill("");
-  currentTurn = "X";
-
-  document.getElementById("ticResult").textContent = "";
-  drawBoard();
-
-  document.getElementById("ticStatus").textContent =
-    multiplayer ? "Multiplayer game" : "Your turn";
+function findFriend(){
+  targetFriend=document.getElementById("friendID").value.trim().toUpperCase();
+  document.getElementById("friendMessage").textContent="Searching...";
+  document.getElementById("inviteButton").classList.add("hidden");
+  socket.emit("connect_friend",{friend_id:targetFriend});
 }
 
-function drawBoard() {
-  const area = document.getElementById("board");
-  area.innerHTML = "";
+socket.on("friend_found",data=>{
+  targetFriend=data.friend_id;
+  document.getElementById("friendMessage").textContent="Friend found! You can send an invitation.";
+  document.getElementById("inviteButton").classList.remove("hidden");
+});
 
-  board.forEach((value,index) => {
-    const cell = document.createElement("div");
-    cell.className = "cell";
-    cell.textContent = value;
-    cell.onclick = () => makeLocalMove(index);
-    area.appendChild(cell);
+socket.on("friend_not_found",data=>{
+  document.getElementById("friendMessage").textContent=data.message || "Friend not found.";
+});
+
+function sendInvite(){
+  socket.emit("send_invite",{
+    friend_id:targetFriend,
+    game:"Tic-Tac-Toe"
   });
 }
 
-function makeLocalMove(index) {
-  if (!gameActive || board[index]) return;
+socket.on("invite_sent",data=>{
+  document.getElementById("friendMessage").textContent="Invitation sent to "+data.friend_id+".";
+});
 
-  if (multiplayer) {
-    if (!multiplayerAvailable || !socket.connected) return;
-    socket.emit("make_move",{index});
-    return;
-  }
+socket.on("invite_declined",data=>{
+  alert(data.by+" declined your invitation.");
+});
 
-  board[index] = "X";
+socket.on("incoming_invite",data=>{
+  incomingInvitation=data.invitation_id;
+  document.getElementById("incomingText").textContent=
+    data.from+" invited you to play "+data.game+".";
+  document.getElementById("incomingPopup").classList.remove("hidden");
+});
 
-  if (checkWinner("X")) {
-    finishLocal("X");
-    return;
-  }
-
-  if (board.every(Boolean)) {
-    finishLocal("draw");
-    return;
-  }
-
-  drawBoard();
-  document.getElementById("ticStatus").textContent = "Computer's turn";
-
-  setTimeout(aiMove,500);
+function acceptInvite(){
+  document.getElementById("incomingPopup").classList.add("hidden");
+  socket.emit("accept_invite",{invitation_id:incomingInvitation});
 }
 
-function aiMove() {
-  if (!gameActive || multiplayer) return;
-
-  const available = board
-    .map((value,index) => value ? -1 : index)
-    .filter(index => index !== -1);
-
-  if (!available.length) return;
-
-  const move = available[Math.floor(Math.random() * available.length)];
-  board[move] = "O";
-
-  if (checkWinner("O")) {
-    finishLocal("O");
-    return;
-  }
-
-  if (board.every(Boolean)) {
-    finishLocal("draw");
-    return;
-  }
-
-  drawBoard();
-  document.getElementById("ticStatus").textContent = "Your turn";
+function declineInvite(){
+  document.getElementById("incomingPopup").classList.add("hidden");
+  socket.emit("decline_invite",{invitation_id:incomingInvitation});
+  incomingInvitation="";
 }
 
-function checkWinner(symbol) {
-  const lines = [
-    [0,1,2],[3,4,5],[6,7,8],
-    [0,3,6],[1,4,7],[2,5,8],
-    [0,4,8],[2,4,6]
+socket.on("game_started",data=>{
+  currentRoom=data.room;
+  mySymbol=data.symbol;
+  opponentID=data.opponent;
+  multiplayer=true;
+  board=Array(9).fill("");
+  gameActive=true;
+  document.getElementById("gameMode").textContent=
+    "Playing with "+opponentID+" — You are "+mySymbol;
+  document.getElementById("status").textContent=
+    data.turn===mySymbol ? "Your turn" : "Opponent's turn";
+  drawBoard();
+  updateScores(data.scores);
+  showOnly("ticScreen");
+});
+
+function startAI(){
+  multiplayer=false;
+  currentRoom="";
+  mySymbol="X";
+  board=Array(9).fill("");
+  gameActive=true;
+  document.getElementById("gameMode").textContent="Playing against the computer";
+  document.getElementById("status").textContent="Your turn";
+  drawBoard();
+  updateScores(null);
+  showOnly("ticScreen");
+}
+
+function drawBoard(){
+  document.querySelectorAll(".cell").forEach((cell,i)=>{
+    cell.textContent=board[i];
+    cell.style.color=board[i]==="X"?"#a99cff":"#55d6be";
+  });
+}
+
+function cellClick(index){
+  if(!gameActive || board[index]) return;
+
+  if(multiplayer){
+    if(board.filter(Boolean).length>=9) return;
+    socket.emit("make_move",{room:currentRoom,index:index});
+    return;
+  }
+
+  board[index]="X";
+  drawBoard();
+
+  if(checkLocalEnd()) return;
+
+  document.getElementById("status").textContent="Computer's turn";
+  gameActive=false;
+
+  setTimeout(()=>{
+    const move=bestComputerMove();
+    if(move!==-1) board[move]="O";
+    drawBoard();
+    gameActive=true;
+
+    if(checkLocalEnd()) return;
+    document.getElementById("status").textContent="Your turn";
+  },450);
+}
+
+function bestComputerMove(){
+  const empty=board.map((v,i)=>v===""?i:-1).filter(i=>i!==-1);
+  if(!empty.length) return -1;
+
+  // Take a winning move if available.
+  for(const i of empty){
+    board[i]="O";
+    if(getLocalWinner()) return i;
+    board[i]="";
+  }
+
+  // Block the player's winning move.
+  for(const i of empty){
+    board[i]="X";
+    if(getLocalWinner()) { board[i]=""; return i; }
+    board[i]="";
+  }
+
+  if(board[4]==="") return 4;
+  return empty[Math.floor(Math.random()*empty.length)];
+}
+
+function getLocalWinner(){
+  const lines=[
+    [0,1,2],[3,4,5],[0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6],[6,7,8]
   ];
-
-  return lines.some(line =>
-    line.every(index => board[index] === symbol)
-  );
+  for(const line of lines){
+    const [a,b,c]=line;
+    if(board[a] && board[a]===board[b] && board[b]===board[c])
+      return {symbol:board[a],line};
+  }
+  return null;
 }
 
-function finishLocal(result) {
-  gameActive = false;
-
-  if (result === "X") {
-    document.getElementById("ticResult").textContent = "You won!";
-    speak("You won! You won!");
-  } else if (result === "O") {
-    document.getElementById("ticResult").textContent = "You lost!";
-    speak("Uh-oh, don't cry, you lost!");
-  } else {
-    document.getElementById("ticResult").textContent = "It's a draw!";
-    speak("It's a draw!");
-  }
-
-  setTimeout(() => {
-    if (!document.getElementById("ticScreen").classList.contains("hidden")) {
-      startTic(false);
+function checkLocalEnd(){
+  const result=getLocalWinner();
+  if(result){
+    gameActive=false;
+    if(result.symbol==="X"){
+      playerScore++;
+      announce("You won! You won!");
+      document.getElementById("status").textContent="You won!";
+    }else{
+      aiScore++;
+      announce("Uh-oh, don't cry, you lost!");
+      document.getElementById("status").textContent="Computer won!";
     }
-  },2200);
+    updateScores(null);
+    setTimeout(startAI,2200);
+    return true;
+  }
+
+  if(board.every(Boolean)){
+    gameActive=false;
+    announce("It's a draw!");
+    document.getElementById("status").textContent="It's a draw!";
+    setTimeout(startAI,2200);
+    return true;
+  }
+  return false;
 }
 
-function speak(message) {
-  if (!("speechSynthesis" in window)) return;
-  const speech = new SpeechSynthesisUtterance(message);
-  speechSynthesis.speak(speech);
-}
+socket.on("board_update",data=>{
+  if(data.room!==currentRoom) return;
 
-// Multiplayer server events
-
-socket.on("game_started",data => {
-  hideScreens();
-  document.getElementById("ticScreen").classList.remove("hidden");
-
-  multiplayer = true;
-  gameActive = true;
-  board = Array(9).fill("");
-  mySymbol = data.symbol || "X";
-  currentTurn = data.turn || "X";
-
+  board=data.board;
   drawBoard();
-  document.getElementById("ticStatus").textContent =
-    "Multiplayer game started!";
-});
+  updateScores(data.scores);
 
-socket.on("board_update",data => {
-  board = data.board || board;
-  currentTurn = data.turn || currentTurn;
-  drawBoard();
+  if(data.winner){
+    gameActive=false;
+    if(data.winner===mySymbol){
+      announce("You won! You won!");
+      document.getElementById("status").textContent="You won!";
+    }else{
+      announce("Uh-oh, don't cry, you lost!");
+      document.getElementById("status").textContent="You lost!";
+    }
 
-  if (data.winner) {
-    gameActive = false;
-    const won = data.winner === mySymbol;
-
-    document.getElementById("ticResult").textContent =
-      won ? "You won!" : "You lost!";
-
-    speak(won ? "You won! You won!" : "Uh-oh, don't cry, you lost!");
-
-    setTimeout(() => {
-      if (data.players && data.players[0] === myID) {
-        socket.emit("next_round");
-      }
-    },2200);
-  } else if (data.draw) {
-    gameActive = false;
-    document.getElementById("ticResult").textContent = "It's a draw!";
-    speak("It's a draw!");
-
-    setTimeout(() => {
-      if (data.players && data.players[0] === myID) {
-        socket.emit("next_round");
-      }
-    },2200);
-  } else {
-    document.getElementById("ticStatus").textContent =
-      currentTurn === mySymbol ? "Your turn" : "Opponent's turn";
+    if(data.winning_line){
+      data.winning_line.forEach(i=>{
+        document.querySelectorAll(".cell")[i].style.background="#3b6c61";
+      });
+    }
+    if(data.players[0]===myID){
+      setTimeout(()=>socket.emit("next_round",{room:currentRoom}),2200);
+    }
+  }else if(data.draw){
+    gameActive=false;
+    announce("It's a draw!");
+    document.getElementById("status").textContent="It's a draw!";
+    if(data.players[0]===myID){
+      setTimeout(()=>socket.emit("next_round",{room:currentRoom}),2200);
+    }
+  }else{
+    gameActive=true;
+    document.getElementById("status").textContent=
+      data.turn===mySymbol ? "Your turn" : "Opponent's turn";
   }
 });
 
-socket.on("round_started",() => {
-  board = Array(9).fill("");
-  gameActive = true;
-  document.getElementById("ticResult").textContent = "";
+socket.on("round_started",data=>{
+  if(data.room!==currentRoom) return;
+  board=data.board;
+  gameActive=true;
+  document.getElementById("status").textContent=
+    data.turn===mySymbol ? "Your turn" : "Opponent's turn";
+  document.querySelectorAll(".cell").forEach(cell=>cell.style.background="#293451");
   drawBoard();
+  updateScores(data.scores);
 });
 
-// Fruit Slice
+socket.on("opponent_disconnected",()=>{
+  gameActive=false;
+  document.getElementById("status").textContent="Your opponent disconnected.";
+});
 
-let fruitScore = 0;
-const fruits = ["🍉","🍎","🍊","🍍","🍓","🍇","🥝","🍑"];
+function updateScores(scores){
+  if(multiplayer && scores){
+    document.getElementById("scoreText").textContent=
+      "Scores — "+myID+": "+(scores[myID]||0)+
+      " | "+opponentID+": "+(scores[opponentID]||0);
+  }else{
+    document.getElementById("scoreText").textContent=
+      "You: "+playerScore+" | Computer: "+aiScore;
+  }
+}
 
-function startFruit() {
-  hideScreens();
-  document.getElementById("fruitScreen").classList.remove("hidden");
+function announce(message){
+  if("speechSynthesis" in window){
+    speechSynthesis.cancel();
+    const speech=new SpeechSynthesisUtterance(message);
+    speechSynthesis.speak(speech);
+  }
+}
 
-  fruitScore = 0;
-  document.getElementById("fruitScore").textContent = fruitScore;
+/* FRUIT SLICE */
+function showFruit(){
+  showOnly("fruitScreen");
+  startFruit();
+}
 
-  const area = document.getElementById("fruitArea");
-  area.innerHTML = "";
-
-  for (let i=0;i<12;i++) {
-    const fruit = document.createElement("span");
-    fruit.className = "fruit";
-    fruit.textContent = fruits[Math.floor(Math.random()*fruits.length)];
-
-    fruit.onclick = () => {
-      if (!fruit.textContent || fruit.textContent === "✨") return;
-
-      fruit.textContent = "✨";
+function startFruit(){
+  clearInterval(fruitTimer);
+  fruitScore=0;
+  document.getElementById("fruitScore").textContent=fruitScore;
+  document.getElementById("fruitMessage").textContent="Tap the fruits!";
+  const area=document.getElementById("fruitArea");
+  area.innerHTML="";
+  fruitTimer=setInterval(()=>{
+    const fruit=document.createElement("span");
+    const choices=["🍉","🍊","🍎","🍌","🍍","🍓","🥝","🍇"];
+    fruit.className="fruit";
+    fruit.textContent=choices[Math.floor(Math.random()*choices.length)];
+    fruit.style.left=Math.random()*82+"%";
+    fruit.style.top=Math.random()*75+"%";
+    fruit.onclick=()=>{
+      if(!fruit.isConnected) return;
+      fruit.remove();
       fruitScore++;
-      document.getElementById("fruitScore").textContent = fruitScore;
-
-      setTimeout(() => fruit.textContent = "",200);
+      document.getElementById("fruitScore").textContent=fruitScore;
     };
-
     area.appendChild(fruit);
-  }
+    setTimeout(()=>fruit.remove(),1500);
+  },650);
+
+  setTimeout(()=>{
+    clearInterval(fruitTimer);
+    document.getElementById("fruitMessage").textContent=
+      "Round over! Your score: "+fruitScore+". Start another round when ready.";
+  },20000);
 }
 
-// Riddles
-
-const riddles = [
-  {q:"What has keys but cannot open locks?",a:"piano"},
-  {q:"What gets wetter the more it dries?",a:"towel"},
-  {q:"What has hands but cannot clap?",a:"clock"},
-  {q:"What has a neck but no head?",a:"bottle"},
-  {q:"What has one eye but cannot see?",a:"needle"},
-  {q:"What goes up but never comes down?",a:"age"},
-  {q:"What has many teeth but cannot bite?",a:"comb"},
-  {q:"What belongs to you but others use it more?",a:"name"},
-  {q:"What can travel around the world while staying in one corner?",a:"stamp"},
-  {q:"What has legs but cannot walk?",a:"table"},
-  {q:"What has cities but no houses and forests but no trees?",a:"map"},
-  {q:"What is full of holes but still holds water?",a:"sponge"},
-  {q:"What can you catch but not throw?",a:"cold"},
-  {q:"What comes down but never goes up?",a:"rain"},
-  {q:"What has words but never speaks?",a:"book"},
-  {q:"What runs but never walks?",a:"river"},
-  {q:"What has a ring but no finger?",a:"telephone"},
-  {q:"What can fill a room but takes up no space?",a:"light"},
-  {q:"What has a head and a tail but no body?",a:"coin"},
-  {q:"What has four legs in the morning, two at noon and three in the evening?",a:"human"}
-];
-
-let currentRiddle = 0;
-
-function startRiddle() {
-  hideScreens();
-  document.getElementById("riddleScreen").classList.remove("hidden");
+/* RIDDLES */
+function showRiddle(){
+  showOnly("riddleScreen");
   nextRiddle();
 }
 
-function nextRiddle() {
-  currentRiddle = Math.floor(Math.random()*riddles.length);
-
-  document.getElementById("riddleQuestion").textContent =
-    riddles[currentRiddle].q;
-
-  document.getElementById("riddleAnswer").value = "";
-  document.getElementById("riddleResult").textContent = "";
+function nextRiddle(){
+  currentRiddle=riddles[Math.floor(Math.random()*riddles.length)];
+  document.getElementById("riddleQuestion").textContent=currentRiddle[0];
+  document.getElementById("riddleAnswer").value="";
+  document.getElementById("riddleMessage").textContent="";
 }
 
-function checkRiddle() {
-  const answer = document.getElementById("riddleAnswer")
-    .value.trim().toLowerCase();
+function checkRiddle(){
+  const answer=document.getElementById("riddleAnswer").value.trim().toLowerCase();
+  if(!answer){
+    document.getElementById("riddleMessage").textContent="Enter an answer first.";
+    return;
+  }
 
-  if (!answer) return;
-
-  if (answer === riddles[currentRiddle].a) {
-    document.getElementById("riddleResult").textContent = "Correct! 🎉";
-    speak("Correct!");
-  } else {
-    document.getElementById("riddleResult").textContent =
-      "Not quite. Try again!";
+  if(answer===currentRiddle[1].toLowerCase()){
+    document.getElementById("riddleMessage").textContent="Correct! 🎉";
+  }else{
+    document.getElementById("riddleMessage").textContent=
+      "Not quite. Try again, or choose Next Riddle.";
   }
 }
 </script>
