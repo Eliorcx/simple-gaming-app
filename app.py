@@ -2,83 +2,173 @@
 import os
 import random
 import string
-from flask import Flask, send_from_directory, request
+
+from flask import Flask, send_from_directory
 from flask_socketio import SocketIO, emit, join_room
 
 app = Flask(__name__, static_folder="static")
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "game-zone-secret")
+app.config["SECRET_KEY"] = os.environ.get(
+    "SECRET_KEY", "game-zone-secret"
+)
 
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
+socketio = SocketIO(
+    app,
+    cors_allowed_origins="*",
+    async_mode="threading"
+)
 
 users = {}
 sid_to_user = {}
 invitations = {}
 games = {}
-boards = ["", "", "", "", "", "", "", "", ""]
+
 
 def new_id():
     while True:
-        uid = "GA" + "".join(random.choices(string.digits, k=6))
+        uid = "GA" + "".join(
+            random.choices(string.digits, k=6)
+        )
         if uid not in users:
             return uid
+
+
+def get_user_id(data):
+    data = data or {}
+    return str(
+        data.get("user_id") or data.get("id") or ""
+    ).strip().upper()
+
+
+def get_friend_id(data):
+    data = data or {}
+    return str(
+        data.get("friend_id") or data.get("id") or ""
+    ).strip().upper()
+
+
+def get_player_symbol(game, uid):
+    return "X" if uid == game["players"][0] else "O"
+
+
+def find_player_game(uid, room=None):
+    if room:
+        game = games.get(room)
+        if game and uid in game["players"]:
+            return game
+
+    for game in games.values():
+        if uid in game["players"]:
+            return game
+
+    return None
+
 
 @app.route("/")
 def home():
     return send_from_directory("static", "index.html")
 
+
 @app.route("/health")
 def health():
     return {"status": "ok"}
 
+
 @socketio.on("register")
 def register(data):
-    uid = str(data.get("id", "")).strip().upper()
+    uid = get_user_id(data)
 
     if not uid.startswith("GA") or len(uid) != 8:
         uid = new_id()
 
-    users.setdefault(uid, {"sid": None})
-    users[uid]["sid"] = request.sid
-    sid_to_user[request.sid] = uid
+    # Remove an old socket mapping if this user reconnects.
+    old_sid = users.get(uid, {}).get("sid")
 
-    emit("registered", {"id": uid})
+    if old_sid:
+        sid_to_user.pop(old_sid, None)
+
+    users.setdefault(uid, {})
+    users[uid]["sid"] = request_sid = __import__(
+        "flask"
+    ).request.sid
+
+    sid_to_user[request_sid] = uid
+
+    emit("registered", {
+        "id": uid,
+        "user_id": uid
+    })
+
 
 @socketio.on("connect_friend")
 def connect_friend(data):
-    sender = sid_to_user.get(request.sid)
-    target = str(data.get("id", "")).strip().upper()
+    sender = sid_to_user.get(__import__("flask").request.sid)
+    target = get_friend_id(data)
 
     if not sender:
         return
 
+    if not target:
+        emit("error_message", {
+            "message": "Enter a valid Special User ID."
+        })
+        return
+
     if sender == target:
-        emit("error_message", {"message": "You cannot connect to yourself."})
+        emit("error_message", {
+            "message": "You cannot connect to yourself."
+        })
         return
 
-    if target not in users or not users[target]["sid"]:
-        emit("error_message", {"message": "Friend is not online."})
+    if target not in users or not users[target].get("sid"):
+        emit("friend_not_found", {
+            "message": "Friend is not online."
+        })
         return
 
-    emit("friend_found", {"id": target})
+    emit("friend_found", {
+        "id": target,
+        "user_id": target
+    })
+
 
 @socketio.on("send_invite")
 def send_invite(data):
-    sender = sid_to_user.get(request.sid)
-    target = str(data.get("id", "")).strip().upper()
-    game = str(data.get("game", "Tic-Tac-Toe"))
+    sender = sid_to_user.get(__import__("flask").request.sid)
+    target = get_friend_id(data)
+    data = data or {}
 
-    if not sender or target not in users or not users[target]["sid"]:
-        emit("error_message", {"message": "Friend is offline."})
+    game_name = str(
+        data.get("game", "Tic-Tac-Toe")
+    )
+
+    if game_name != "Tic-Tac-Toe":
+        emit("error_message", {
+            "message": "Only Tic-Tac-Toe multiplayer is currently available."
+        })
         return
 
-    if sender == target:
-        emit("error_message", {"message": "You cannot invite yourself."})
+    if not sender or sender == target:
+        emit("error_message", {
+            "message": "Invalid invitation."
+        })
+        return
+
+    if target not in users or not users[target].get("sid"):
+        emit("error_message", {
+            "message": "Friend is offline."
+        })
+        return
+
+    if target in invitations:
+        emit("error_message", {
+            "message": "Your friend already has a pending invitation."
+        })
         return
 
     invite = {
         "from": sender,
         "to": target,
-        "game": game
+        "game": game_name
     }
 
     invitations[target] = invite
@@ -89,155 +179,265 @@ def send_invite(data):
         to=users[target]["sid"]
     )
 
-    emit("invite_sent", {"message": "Invitation sent!"})
+    emit("invite_sent", {
+        "message": "Invitation sent!"
+    })
+
 
 @socketio.on("accept_invite")
-def accept_invite(data):
-    target = sid_to_user.get(request.sid)
+def accept_invite(data=None):
+    target = sid_to_user.get(__import__("flask").request.sid)
+
     if not target:
         return
 
     invite = invitations.pop(target, None)
+
     if not invite:
-        emit("error_message", {"message": "Invitation expired."})
+        emit("error_message", {
+            "message": "Invitation expired."
+        })
         return
 
     sender = invite["from"]
-    if sender not in users or not users[sender]["sid"]:
-        emit("error_message", {"message": "Friend is offline."})
+
+    if sender not in users or not users[sender].get("sid"):
+        emit("error_message", {
+            "message": "Friend is offline."
+        })
         return
 
     room = "ROOM_" + "".join(
-        random.choices(string.ascii_uppercase + string.digits, k=10)
+        random.choices(
+            string.ascii_uppercase + string.digits,
+            k=12
+        )
     )
 
-    game_data = {
+    game = {
         "room": room,
         "players": [sender, target],
-        "game": invite["game"],
+        "game": "Tic-Tac-Toe",
         "board": [""] * 9,
         "turn": sender,
         "round": 1,
-        "scores": {sender: 0, target: 0}
+        "finished": False,
+        "scores": {
+            sender: 0,
+            target: 0,
+            "draws": 0
+        }
     }
 
-    games[room] = game_data
+    games[room] = game
 
+    # Put both players in the same Socket.IO room.
     join_room(room)
-    socketio.server.enter_room(users[sender]["sid"], room)
 
-    socketio.emit("game_started", {
-        "room": room,
-        "game": invite["game"],
-        "players": [sender, target],
-        "your_id": sender,
-        "round": 1,
-        "turn": sender
-    }, to=users[sender]["sid"])
+    sender_sid = users[sender]["sid"]
+    socketio.server.enter_room(
+        sender_sid,
+        room,
+        namespace="/"
+    )
 
-    emit("game_started", {
-        "room": room,
-        "game": invite["game"],
-        "players": [sender, target],
-        "your_id": target,
-        "round": 1,
-        "turn": sender
-    })
+    for player in game["players"]:
+        player_sid = users[player]["sid"]
+
+        socketio.emit(
+            "game_started",
+            {
+                "room": room,
+                "game": game["game"],
+                "players": game["players"],
+                "your_id": player,
+                "symbol": get_player_symbol(game, player),
+                "round": 1,
+                "turn": "X"
+            },
+            to=player_sid
+        )
+
 
 @socketio.on("decline_invite")
-def decline_invite():
-    target = sid_to_user.get(request.sid)
-    if target:
-        invite = invitations.pop(target, None)
-        if invite and invite["from"] in users:
-            sid = users[invite["from"]]["sid"]
-            if sid:
-                socketio.emit("invite_declined", {}, to=sid)
+def decline_invite(data=None):
+    target = sid_to_user.get(__import__("flask").request.sid)
+
+    if not target:
+        return
+
+    invite = invitations.pop(target, None)
+
+    if invite:
+        sender = invite["from"]
+
+        if sender in users and users[sender].get("sid"):
+            socketio.emit(
+                "invite_declined",
+                {},
+                to=users[sender]["sid"]
+            )
+
 
 @socketio.on("make_move")
 def make_move(data):
-    uid = sid_to_user.get(request.sid)
-    room = data.get("room")
-    game = games.get(room)
+    uid = sid_to_user.get(__import__("flask").request.sid)
+    data = data or {}
 
-    if not game or uid not in game["players"]:
+    if not uid:
+        return
+
+    game = find_player_game(uid, data.get("room"))
+
+    if not game:
+        emit("error_message", {
+            "message": "Game not found."
+        })
+        return
+
+    if game["finished"]:
+        emit("error_message", {
+            "message": "This round has already finished."
+        })
         return
 
     if game["turn"] != uid:
-        emit("error_message", {"message": "Wait for your turn."})
+        emit("error_message", {
+            "message": "Wait for your turn."
+        })
         return
 
     index = data.get("index")
-    if not isinstance(index, int) or not 0 <= index <= 8:
+
+    if type(index) is not int or not 0 <= index <= 8:
         return
 
     if game["board"][index]:
         return
 
-    game["board"][index] = "X" if uid == game["players"][0] else "O"
+    symbol = get_player_symbol(game, uid)
+    game["board"][index] = symbol
 
     board = game["board"]
+
     lines = [
-        (0,1,2), (3,4,5), (6,7,8),
-        (0,3,6), (1,4,7), (2,5,8),
-        (0,4,8), (2,4,6)
+        (0, 1, 2),
+        (3, 4, 5),
+        (6, 7, 8),
+        (0, 3, 6),
+        (1, 4, 7),
+        (2, 5, 8),
+        (0, 4, 8),
+        (2, 4, 6)
     ]
 
-    winner = None
     winning_line = None
 
     for line in lines:
         a, b, c = line
-        if board[a] and board[a] == board[b] == board[c]:
-            winner = uid
+
+        if (
+            board[a]
+            and board[a] == board[b] == board[c]
+        ):
             winning_line = list(line)
             break
 
-    draw = not winner and all(board)
+    winner_id = uid if winning_line else None
+    draw = not winner_id and all(board)
 
-    if winner:
+    if winner_id:
+        game["finished"] = True
         game["scores"][uid] += 1
+
     elif draw:
-        game["scores"]["draws"] = game["scores"].get("draws", 0) + 1
+        game["finished"] = True
+        game["scores"]["draws"] += 1
 
-    game["turn"] = game["players"][1] if uid == game["players"][0] else game["players"][0]
+    else:
+        other_player = (
+            game["players"][1]
+            if uid == game["players"][0]
+            else game["players"][0]
+        )
+        game["turn"] = other_player
 
-    socketio.emit("board_update", {
-        "board": board,
-        "turn": game["turn"],
-        "winner": winner,
-        "winning_line": winning_line,
-        "draw": bool(draw),
-        "scores": game["scores"]
-    }, to=room)
+    turn_symbol = (
+        get_player_symbol(game, game["turn"])
+        if not game["finished"]
+        else None
+    )
+
+    socketio.emit(
+        "board_update",
+        {
+            "room": game["room"],
+            "board": board,
+            "players": game["players"],
+            "turn": turn_symbol,
+            "winner": symbol if winner_id else None,
+            "winner_id": winner_id,
+            "winning_line": winning_line,
+            "draw": bool(draw),
+            "scores": game["scores"],
+            "round": game["round"]
+        },
+        to=game["room"]
+    )
+
 
 @socketio.on("next_round")
-def next_round(data):
-    uid = sid_to_user.get(request.sid)
-    game = games.get(data.get("room"))
+def next_round(data=None):
+    uid = sid_to_user.get(__import__("flask").request.sid)
+    data = data or {}
 
-    if not game or uid not in game["players"]:
+    if not uid:
         return
 
-    if not any(game["board"]):
+    game = find_player_game(uid, data.get("room"))
+
+    if not game:
+        return
+
+    # Only the first player can start the next round.
+    if uid != game["players"][0]:
+        return
+
+    # A round must be completed before it can restart.
+    if not game["finished"]:
         return
 
     game["board"] = [""] * 9
     game["round"] += 1
     game["turn"] = game["players"][0]
+    game["finished"] = False
 
-    socketio.emit("round_started", {
-        "board": game["board"],
-        "round": game["round"],
-        "turn": game["turn"]
-    }, to=game["room"])
+    socketio.emit(
+        "round_started",
+        {
+            "room": game["room"],
+            "board": game["board"],
+            "players": game["players"],
+            "round": game["round"],
+            "turn": "X",
+            "scores": game["scores"]
+        },
+        to=game["room"]
+    )
+
 
 @socketio.on("disconnect")
 def disconnect():
-    uid = sid_to_user.pop(request.sid, None)
+    uid = sid_to_user.pop(__import__("flask").request.sid, None)
 
     if uid and uid in users:
         users[uid]["sid"] = None
+
+    # Remove invitations involving the disconnected user.
+    for target, invite in list(invitations.items()):
+        if target == uid or invite["from"] == uid:
+            invitations.pop(target, None)
+
 
 if __name__ == "__main__":
     socketio.run(
