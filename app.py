@@ -1,26 +1,24 @@
 
 import os
+import json
+import uuid
 import random
 import string
-import uuid
-import json
+import sqlite3
 import urllib.request
-import urllib.error
 from threading import Lock
 
 from flask import Flask, request, send_from_directory
 from flask_socketio import SocketIO, emit, join_room
 
 app = Flask(__name__, static_folder="static")
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-this-secret")
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-this-before-deploying")
 
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
-MINI_APP_URL = os.environ.get(
-    "MINI_APP_URL",
-    "https://gamers-arena-7.onrender.com"
-)
+MINI_APP_URL = os.environ.get("MINI_APP_URL", "https://gamers-arena-7.onrender.com")
+DATABASE = os.environ.get("DATABASE_PATH", "gamers_arena.db")
 
 users = {}
 sid_to_user = {}
@@ -30,10 +28,101 @@ webhook_lock = Lock()
 webhook_configured = False
 
 WIN_LINES = [
-    [0, 1, 2], [3, 4, 5], [6, 7, 8],
-    [0, 3, 6], [1, 4, 7], [2, 5, 8],
-    [0, 4, 8], [2, 4, 6]
+    [0,1,2], [3,4,5], [6,7,8],
+    [0,3,6], [1,4,7], [2,5,8],
+    [0,4,8], [2,4,6]
 ]
+
+RIDDLES = [
+    ("What has keys but cannot open locks?", "piano"),
+    ("What gets wetter as it dries?", "towel"),
+    ("What has a face and two hands but no arms?", "clock"),
+    ("What has one eye but cannot see?", "needle"),
+    ("What goes up but never comes down?", "age"),
+    ("What has a neck but no head?", "bottle"),
+    ("What has many teeth but cannot bite?", "comb"),
+    ("What travels around the world while staying in one corner?", "stamp"),
+    ("What has words but never speaks?", "book"),
+    ("What has legs but cannot walk?", "table"),
+    ("What belongs to you but other people use it more?", "name"),
+    ("What has a ring but no finger?", "telephone"),
+    ("What comes down but never goes up?", "rain"),
+    ("What has a head and a tail but no body?", "coin"),
+    ("What can you catch but not throw?", "cold"),
+    ("What is full of holes but holds water?", "sponge"),
+    ("What has cities but no houses?", "map"),
+    ("What runs but never walks?", "river"),
+    ("What fills a room but takes no space?", "light"),
+    ("What begins with T, ends with T and has T in it?", "teapot"),
+    ("What has branches but no fruit?", "bank"),
+    ("What is always in front of you but cannot be seen?", "future"),
+    ("What has a thumb and four fingers but is not alive?", "glove"),
+    ("What has an end but no beginning?", "stick"),
+    ("What has a bed but never sleeps?", "river"),
+    ("What has one horn and gives milk?", "cow"),
+    ("What can you break without touching it?", "promise"),
+    ("What has four wheels and flies?", "garbage truck"),
+    ("What goes through towns and over hills but never moves?", "road"),
+    ("What has a bottom at the top?", "leg")
+]
+
+
+def db():
+    connection = sqlite3.connect(DATABASE, timeout=20)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def init_db():
+    with db() as con:
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS players (
+                user_id TEXT PRIMARY KEY,
+                points INTEGER DEFAULT 0,
+                played INTEGER DEFAULT 0,
+                won INTEGER DEFAULT 0,
+                lost INTEGER DEFAULT 0
+            )
+        """)
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS reward_claims (
+                user_id TEXT NOT NULL,
+                round_id TEXT NOT NULL,
+                PRIMARY KEY(user_id, round_id)
+            )
+        """)
+
+
+init_db()
+
+
+def player_stats(user_id):
+    with db() as con:
+        row = con.execute(
+            "SELECT points, played, won, lost FROM players WHERE user_id=?",
+            (user_id,)
+        ).fetchone()
+
+    return dict(row) if row else {
+        "points": 0, "played": 0, "won": 0, "lost": 0
+    }
+
+
+def send_stats(user_id):
+    sid = users.get(user_id)
+    if sid:
+        socketio.emit("stats_update", player_stats(user_id), to=sid)
+
+
+def create_user_id():
+    while True:
+        user_id = "GA" + "".join(random.choices(string.digits, k=6))
+        with db() as con:
+            exists = con.execute(
+                "SELECT 1 FROM players WHERE user_id=?", (user_id,)
+            ).fetchone()
+        if not exists:
+            return user_id
 
 
 def telegram_api(method, payload):
@@ -41,10 +130,10 @@ def telegram_api(method, payload):
         return None
 
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/{method}"
-    data = json.dumps(payload).encode("utf-8")
+    request_data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         url,
-        data=data,
+        data=request_data,
         headers={"Content-Type": "application/json"}
     )
 
@@ -66,23 +155,20 @@ def configure_webhook():
         if webhook_configured:
             return
 
-        webhook_url = MINI_APP_URL.rstrip("/") + "/telegram-webhook"
-
         result = telegram_api("setWebhook", {
-            "url": webhook_url
+            "url": MINI_APP_URL.rstrip("/") + "/telegram-webhook"
         })
 
         if result and result.get("ok"):
             webhook_configured = True
             print("Telegram webhook configured.")
         else:
-            print("Telegram webhook configuration failed.")
+            print("Telegram webhook setup failed.")
 
 
 @app.before_request
-def setup_bot_webhook():
-    if request.path != "/telegram-webhook":
-        configure_webhook()
+def setup_webhook():
+    configure_webhook()
 
 
 @app.route("/")
@@ -93,6 +179,14 @@ def home():
 @app.route("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.route("/bot-status")
+def bot_status():
+    return {
+        "bot_configured": bool(BOT_TOKEN),
+        "mini_app_url": MINI_APP_URL
+    }
 
 
 @app.route("/telegram-webhook", methods=["POST"])
@@ -106,44 +200,28 @@ def telegram_webhook():
     text = (message.get("text") or "").strip()
     chat_id = message.get("chat", {}).get("id")
 
-    if not chat_id:
-        return {"ok": True}
-
-    if text.startswith("/start"):
+    if chat_id and text.startswith("/start"):
         telegram_api("sendMessage", {
             "chat_id": chat_id,
             "text": (
                 "Welcome to Gamers Arena! 🎮\n\n"
-                "Get ready to challenge your friends, "
-                "play exciting games, earn points and "
-                "climb the scoreboard!\n\n"
+                "Get ready to challenge your friends, play exciting games, "
+                "earn points and climb the scoreboard!\n\n"
                 "Tap below to enter the arena and start playing."
             ),
             "reply_markup": {
-                "inline_keyboard": [[
-                    {
-                        "text": "🎮 Open Mini App",
-                        "web_app": {"url": MINI_APP_URL}
-                    }
-                ]]
+                "inline_keyboard": [[{
+                    "text": "🎮 Open Mini App",
+                    "web_app": {"url": MINI_APP_URL}
+                }]]
             }
         })
 
     return {"ok": True}
 
 
-def make_user_id():
-    while True:
-        user_id = "GA" + "".join(
-            random.choices(string.digits, k=6)
-        )
-        if user_id not in users:
-            return user_id
-
-
-def get_user():
-    from flask import request as flask_request
-    return sid_to_user.get(flask_request.sid)
+def current_user():
+    return sid_to_user.get(request.sid)
 
 
 def get_winner(board):
@@ -154,27 +232,60 @@ def get_winner(board):
     return None, None
 
 
-@app.route("/bot-status")
-def bot_status():
-    return {
-        "bot_configured": bool(BOT_TOKEN),
-        "mini_app_url": MINI_APP_URL
-    }
+def award_game(user_id, result, round_id, points=10):
+    if result not in ("win", "loss", "draw"):
+        return False
+
+    with db() as con:
+        try:
+            con.execute(
+                "INSERT INTO reward_claims(user_id, round_id) VALUES(?,?)",
+                (user_id, round_id)
+            )
+        except sqlite3.IntegrityError:
+            return False
+
+        if result == "win":
+            con.execute("""
+                UPDATE players
+                SET points=points+?, played=played+1, won=won+1
+                WHERE user_id=?
+            """, (points, user_id))
+        elif result == "loss":
+            con.execute("""
+                UPDATE players SET played=played+1, lost=lost+1
+                WHERE user_id=?
+            """, (user_id,))
+        else:
+            con.execute("""
+                UPDATE players SET played=played+1 WHERE user_id=?
+            """, (user_id,))
+
+    send_stats(user_id)
+    return True
 
 
 @socketio.on("connect")
 def socket_connected():
-    print("Game player connected:", request.sid)
+    print("Player connected:", request.sid)
 
 
 @socketio.on("register")
 def register(data):
     requested = str((data or {}).get("user_id", "")).upper().strip()
 
-    if requested not in users or not requested.startswith("GA") or len(requested) != 8:
-        user_id = make_user_id()
-    else:
-        user_id = requested
+    with db() as con:
+        row = con.execute(
+            "SELECT user_id FROM players WHERE user_id=?", (requested,)
+        ).fetchone()
+
+        if row:
+            user_id = requested
+        else:
+            user_id = create_user_id()
+            con.execute(
+                "INSERT INTO players(user_id) VALUES(?)", (user_id,)
+            )
 
     old_id = sid_to_user.get(request.sid)
     if old_id and users.get(old_id) == request.sid:
@@ -184,19 +295,18 @@ def register(data):
     sid_to_user[request.sid] = user_id
 
     emit("registered", {"user_id": user_id})
+    emit("stats_update", player_stats(user_id))
 
 
 @socketio.on("connect_friend")
 def connect_friend(data):
-    my_id = get_user()
+    my_id = current_user()
     friend_id = str((data or {}).get("friend_id", "")).upper().strip()
 
-    if not my_id or friend_id == my_id:
-        emit("friend_not_found", {"message": "Invalid friend ID."})
-        return
-
-    if friend_id not in users:
-        emit("friend_not_found", {"message": "Friend is offline or not found."})
+    if not my_id or friend_id == my_id or friend_id not in users:
+        emit("friend_not_found", {
+            "message": "Player is offline or the ID is invalid."
+        })
         return
 
     emit("friend_found", {"friend_id": friend_id})
@@ -204,11 +314,16 @@ def connect_friend(data):
 
 @socketio.on("send_invite")
 def send_invite(data):
-    my_id = get_user()
+    my_id = current_user()
     data = data or {}
     friend_id = str(data.get("friend_id", "")).upper().strip()
+    game_name = str(data.get("game", "Tic-Tac-Toe"))
 
-    if not my_id or friend_id not in users or friend_id == my_id:
+    if game_name not in ("Tic-Tac-Toe", "Riddles"):
+        emit("error_message", {"message": "Invalid game."})
+        return
+
+    if not my_id or friend_id == my_id or friend_id not in users:
         emit("error_message", {"message": "That player is unavailable."})
         return
 
@@ -216,13 +331,13 @@ def send_invite(data):
     invitations[invitation_id] = {
         "from": my_id,
         "to": friend_id,
-        "game": "Tic-Tac-Toe"
+        "game": game_name
     }
 
     socketio.emit("incoming_invite", {
         "invitation_id": invitation_id,
         "from": my_id,
-        "game": "Tic-Tac-Toe"
+        "game": game_name
     }, to=users[friend_id])
 
     emit("invite_sent", {"friend_id": friend_id})
@@ -230,12 +345,12 @@ def send_invite(data):
 
 @socketio.on("accept_invite")
 def accept_invite(data):
-    my_id = get_user()
+    my_id = current_user()
     invitation_id = str((data or {}).get("invitation_id", ""))
     invitation = invitations.get(invitation_id)
 
     if not my_id or not invitation or invitation["to"] != my_id:
-        emit("error_message", {"message": "Invitation is no longer available."})
+        emit("error_message", {"message": "Invitation is unavailable."})
         return
 
     first_id = invitation["from"]
@@ -249,36 +364,72 @@ def accept_invite(data):
         return
 
     room = str(uuid.uuid4())
+    game_name = invitation["game"]
 
-    games[room] = {
-        "players": [first_id, second_id],
-        "sids": {first_id: first_sid, second_id: second_sid},
-        "symbols": {first_id: "X", second_id: "O"},
-        "board": [""] * 9,
-        "turn": "X",
-        "finished": False,
-        "scores": {first_id: 0, second_id: 0}
-    }
-
-    join_room(room, sid=first_sid)
-    join_room(room, sid=second_sid)
-
-    for player, sid in [(first_id, first_sid), (second_id, second_sid)]:
-        socketio.emit("game_started", {
-            "room": room,
-            "symbol": games[room]["symbols"][player],
-            "opponent": second_id if player == first_id else first_id,
-            "board": games[room]["board"],
+    if game_name == "Tic-Tac-Toe":
+        game = {
+            "type": "tic",
+            "players": [first_id, second_id],
+            "sids": {first_id: first_sid, second_id: second_sid},
+            "symbols": {first_id: "X", second_id: "O"},
+            "board": [""] * 9,
             "turn": "X",
-            "scores": games[room]["scores"]
-        }, to=sid)
+            "finished": False,
+            "scores": {first_id: 0, second_id: 0},
+            "round_id": str(uuid.uuid4())
+        }
+        games[room] = game
+
+        join_room(room, sid=first_sid)
+        join_room(room, sid=second_sid)
+
+        for player, sid in ((first_id, first_sid), (second_id, second_sid)):
+            socketio.emit("game_started", {
+                "room": room,
+                "symbol": game["symbols"][player],
+                "opponent": second_id if player == first_id else first_id,
+                "board": game["board"],
+                "turn": "X",
+                "scores": game["scores"]
+            }, to=sid)
+
+    else:
+        questions = random.sample(RIDDLES, min(10, len(RIDDLES)))
+        game = {
+            "type": "riddle",
+            "players": [first_id, second_id],
+            "sids": {first_id: first_sid, second_id: second_sid},
+            "questions": questions,
+            "index": 0,
+            "turn": first_id,
+            "attempted": [],
+            "scores": {first_id: 0, second_id: 0},
+            "finished": False,
+            "round_id": str(uuid.uuid4())
+        }
+        games[room] = game
+
+        join_room(room, sid=first_sid)
+        join_room(room, sid=second_sid)
+
+        question = questions[0][0]
+        for player, sid in ((first_id, first_sid), (second_id, second_sid)):
+            socketio.emit("riddle_game_started", {
+                "room": room,
+                "opponent": second_id if player == first_id else first_id,
+                "question": question,
+                "turn": first_id,
+                "scores": game["scores"],
+                "round": 1,
+                "total": len(questions)
+            }, to=sid)
 
     invitations.pop(invitation_id, None)
 
 
 @socketio.on("decline_invite")
 def decline_invite(data):
-    my_id = get_user()
+    my_id = current_user()
     invitation_id = str((data or {}).get("invitation_id", ""))
     invitation = invitations.get(invitation_id)
 
@@ -294,13 +445,13 @@ def decline_invite(data):
 
 @socketio.on("make_move")
 def make_move(data):
-    my_id = get_user()
+    my_id = current_user()
     data = data or {}
     room = str(data.get("room", ""))
     index = data.get("index")
     game = games.get(room)
 
-    if not my_id or not game or my_id not in game["players"]:
+    if not game or game["type"] != "tic" or my_id not in game["players"]:
         return
 
     if game["finished"] or game["symbols"][my_id] != game["turn"]:
@@ -315,18 +466,21 @@ def make_move(data):
     game["board"][index] = game["symbols"][my_id]
     winner, line = get_winner(game["board"])
     draw = not winner and all(game["board"])
-
     winner_id = None
 
     if winner:
         game["finished"] = True
         winner_id = next(
-            p for p in game["players"]
-            if game["symbols"][p] == winner
+            p for p in game["players"] if game["symbols"][p] == winner
         )
+        loser_id = next(p for p in game["players"] if p != winner_id)
         game["scores"][winner_id] += 1
+        award_game(winner_id, "win", game["round_id"])
+        award_game(loser_id, "loss", game["round_id"])
     elif draw:
         game["finished"] = True
+        for player in game["players"]:
+            award_game(player, "draw", game["round_id"])
     else:
         game["turn"] = "O" if game["turn"] == "X" else "X"
 
@@ -346,19 +500,19 @@ def make_move(data):
 
 @socketio.on("next_round")
 def next_round(data):
-    my_id = get_user()
+    my_id = current_user()
     room = str((data or {}).get("room", ""))
     game = games.get(room)
 
-    if not my_id or not game or my_id != game["players"][0]:
+    if not game or game["type"] != "tic":
         return
-
-    if not game["finished"]:
+    if my_id != game["players"][0] or not game["finished"]:
         return
 
     game["board"] = [""] * 9
     game["turn"] = "X"
     game["finished"] = False
+    game["round_id"] = str(uuid.uuid4())
 
     socketio.emit("round_started", {
         "room": room,
@@ -370,19 +524,145 @@ def next_round(data):
 
 @socketio.on("game_chat")
 def game_chat(data):
-    my_id = get_user()
+    my_id = current_user()
     data = data or {}
     room = str(data.get("room", ""))
     message = str(data.get("message", "")).strip()[:250]
     game = games.get(room)
 
-    if not my_id or not game or my_id not in game["players"] or not message:
+    if not game or game["type"] != "tic" or my_id not in game["players"] or not message:
         return
 
     socketio.emit("chat_message", {
         "sender": my_id,
         "message": message
     }, room=room)
+
+
+def send_riddle_state(room, game, result=None, answer=None):
+    question = game["questions"][game["index"]][0]
+    socketio.emit("riddle_update", {
+        "room": room,
+        "question": question,
+        "turn": game["turn"],
+        "scores": game["scores"],
+        "round": game["index"] + 1,
+        "total": len(game["questions"]),
+        "result": result,
+        "answer": answer
+    }, room=room)
+
+
+@socketio.on("submit_riddle")
+def submit_riddle(data):
+    my_id = current_user()
+    data = data or {}
+    room = str(data.get("room", ""))
+    answer = str(data.get("answer", "")).strip().lower()
+    game = games.get(room)
+
+    if not game or game["type"] != "riddle" or game["finished"]:
+        return
+    if my_id not in game["players"] or my_id != game["turn"]:
+        return
+    if not answer:
+        return
+
+    correct_answer = game["questions"][game["index"]][1].lower()
+
+    if answer == correct_answer:
+        game["scores"][my_id] += 1
+        reward_id = f"{game['round_id']}-{game['index']}-{my_id}"
+        with db() as con:
+            con.execute(
+                "UPDATE players SET points=points+10 WHERE user_id=?",
+                (my_id,)
+            )
+        send_stats(my_id)
+
+        game["index"] += 1
+        game["attempted"] = []
+
+        if game["index"] >= len(game["questions"]):
+            finish_riddle_game(room, game)
+        else:
+            game["turn"] = game["players"][1] if my_id == game["players"][0] else game["players"][0]
+            send_riddle_state(room, game, "correct", correct_answer)
+    else:
+        game["attempted"].append(my_id)
+
+        if len(set(game["attempted"])) == 2:
+            game["index"] += 1
+            game["attempted"] = []
+
+            if game["index"] >= len(game["questions"]):
+                finish_riddle_game(room, game, "both_wrong")
+            else:
+                game["turn"] = game["players"][0]
+                send_riddle_state(room, game, "both_wrong", correct_answer)
+        else:
+            other = game["players"][1] if my_id == game["players"][0] else game["players"][0]
+            game["turn"] = other
+            send_riddle_state(room, game, "wrong_try_opponent")
+
+
+def finish_riddle_game(room, game, result=None):
+    game["finished"] = True
+    first, second = game["players"]
+    first_score = game["scores"][first]
+    second_score = game["scores"][second]
+
+    if first_score > second_score:
+        winner, loser = first, second
+    elif second_score > first_score:
+        winner, loser = second, first
+    else:
+        winner, loser = None, None
+
+    if winner:
+        with db() as con:
+            con.execute(
+                "UPDATE players SET played=played+1, won=won+1 WHERE user_id=?",
+                (winner,)
+            )
+            con.execute(
+                "UPDATE players SET played=played+1, lost=lost+1 WHERE user_id=?",
+                (loser,)
+            )
+        send_stats(winner)
+        send_stats(loser)
+    else:
+        for player in game["players"]:
+            with db() as con:
+                con.execute(
+                    "UPDATE players SET played=played+1 WHERE user_id=?",
+                    (player,)
+                )
+            send_stats(player)
+
+    socketio.emit("riddle_game_over", {
+        "room": room,
+        "scores": game["scores"],
+        "winner": winner,
+        "draw": winner is None,
+        "result": result
+    }, room=room)
+
+
+@socketio.on("claim_reward")
+def claim_reward(data):
+    my_id = current_user()
+    data = data or {}
+    game_name = str(data.get("game", ""))
+    result = str(data.get("result", ""))
+    round_id = str(data.get("round_id", ""))[:100]
+
+    if not my_id or game_name not in ("fruit", "riddle", "tic-tac-toe"):
+        return
+    if result not in ("win", "loss", "draw") or not round_id:
+        return
+
+    award_game(my_id, result, game_name + "-" + round_id)
 
 
 @socketio.on("disconnect")
@@ -409,5 +689,8 @@ def disconnect():
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    socketio.run(app, host="0.0.0.0", port=port)
+    socketio.run(
+        app,
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000))
+    )
