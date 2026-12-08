@@ -1,484 +1,159 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gamers Arena</title>
 <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#10172b;color:white;font-family:Arial,sans-serif}
-header{padding:20px;background:#182443}
-header h1{margin:0;font-size:25px}
-header p{color:#bdc9dc;margin-bottom:0}
-nav{display:flex;background:#111c34;position:sticky;top:0;z-index:5}
-nav button{flex:1;border-radius:0;background:transparent;padding:16px;color:#aebbd3}
-nav button.active{background:#293d63;color:white;border-bottom:3px solid #8d7bff}
-main{max-width:700px;margin:auto;padding:15px}
-.card{background:#1b2946;border:1px solid #344565;border-radius:16px;padding:17px;margin:13px 0}
-h2,h3{margin-top:5px}
-button{border:0;border-radius:10px;padding:13px 16px;background:#7867f5;color:white;font-weight:bold;cursor:pointer}
-button.secondary{background:#344563}
-button:disabled{opacity:.5}
-input{width:100%;padding:14px;border-radius:10px;background:#101a30;border:1px solid #435477;color:white;margin:7px 0}
-.small{font-size:13px;color:#b4c2d9}
-.hidden{display:none!important}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.stat{background:#263858;padding:14px;border-radius:12px}
-.stat strong{display:block;font-size:25px;margin-top:7px}
-.gamebtn{width:100%;min-height:75px;font-size:16px;background:#293c60}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.row button{flex:1}
+*{box-sizing:border-box}body{margin:0;background:#10172b;color:#fff;font-family:Arial,sans-serif}
+header{padding:20px;background:#182443}header h1{margin:0;font-size:25px}header p{color:#bdc9dc;margin-bottom:0}
+nav{display:flex;background:#111c34;position:sticky;top:0;z-index:5}nav button{flex:1;border-radius:0;background:transparent;padding:16px;color:#aebbd3}
+nav button.active{background:#293d63;color:#fff;border-bottom:3px solid #8d7bff}
+main{max-width:700px;margin:auto;padding:15px}.card{background:#1b2946;border:1px solid #344565;border-radius:16px;padding:17px;margin:13px 0}
+h2,h3{margin-top:5px}button{border:0;border-radius:10px;padding:13px 16px;background:#7867f5;color:#fff;font-weight:bold;cursor:pointer}
+button.secondary{background:#344563}button:disabled{opacity:.5}input{width:100%;padding:14px;border-radius:10px;background:#101a30;border:1px solid #435477;color:#fff;margin:7px 0}
+.small{font-size:13px;color:#b4c2d9}.hidden{display:none!important}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#263858;padding:14px;border-radius:12px}.stat strong{display:block;font-size:25px;margin-top:7px}
+.gamebtn{width:100%;min-height:75px;font-size:16px;background:#293c60}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
 #board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:360px;margin:18px auto}
 .cell{height:100px;background:#2a3b5a;border-radius:13px;display:grid;place-items:center;font-size:43px;font-weight:bold}
-#status{text-align:center;min-height:27px;color:#d0c9ff}
-.jungle{background:linear-gradient(145deg,#073e2d,#126143,#092e24);border:2px solid #287a4c}
+#status{text-align:center;min-height:27px;color:#d0c9ff}.jungle{background:linear-gradient(145deg,#073e2d,#126143,#092e24);border:2px solid #287a4c}
 .chatbox{background:rgba(0,30,20,.35);border:1px solid #337c51;border-radius:12px;padding:12px}
 #chatMessages{height:125px;overflow-y:auto;background:rgba(0,20,12,.25);padding:10px;border-radius:9px;margin-bottom:8px}
-.chatline{padding:6px 0;border-bottom:1px solid #24523d;overflow-wrap:anywhere}
-.chatline b{color:#a5f1c0}
+.chatline{padding:6px 0;border-bottom:1px solid #24523d;overflow-wrap:anywhere}.chatline b{color:#a5f1c0}
 #fruitArea{height:340px;background:radial-gradient(#285c42,#102c28);border:2px solid #47875c;border-radius:15px;position:relative;overflow:hidden;touch-action:none}
 .fruit{position:absolute;font-size:43px;user-select:none;pointer-events:none}
 #blade{position:absolute;height:5px;background:linear-gradient(90deg,transparent,#fff,#9afaff,transparent);border-radius:50%;transform-origin:left center;display:none;pointer-events:none;box-shadow:0 0 12px #a9ffff}
-#incomingPopup{position:fixed;inset:0;background:#000c;z-index:10;display:grid;place-items:center;padding:20px}
-.popup{width:100%;max-width:400px}
-</style>
-</head>
+#incomingPopup{position:fixed;inset:0;background:#000c;z-index:10;display:grid;place-items:center;padding:20px}.popup{width:100%;max-width:400px}
+.noticebox{background:#101a30;border:1px solid #53678e;border-radius:12px;padding:12px;min-height:105px;max-height:220px;overflow:auto;margin:12px 0}
+.notice{padding:9px;margin:7px 0;background:#263858;border-radius:9px;overflow-wrap:anywhere}.typing{color:#b9afff;font-size:13px;min-height:20px}
+@media(max-width:420px){.cell{height:85px}}
+</style></head>
 <body>
-<header>
-<h1>🎮 Gamers Arena</h1>
-<p>Challenge friends. Play games. Earn points.</p>
-</header>
-<nav>
-<button id="dashboardTab" class="active" onclick="showTab('dashboard')">🏠 Dashboard</button>
-<button id="connectTab" onclick="showTab('connect')">👥 Connect</button>
-</nav>
-
+<header><h1>🎮 Gamers Arena</h1><p>Challenge friends. Play games. Earn points.</p></header>
+<nav><button id="dashboardTab" class="active" onclick="showTab('dashboard')">🏠 Dashboard</button><button id="connectTab" onclick="showTab('connect')">👥 Connect</button></nav>
 <main>
 <section id="dashboard">
-<div class="card">
-<h2>Welcome to Gamers Arena!</h2>
-<p class="small">Your Special User ID</p>
-<h2 id="myID">Connecting...</h2>
-<button onclick="copyID()">📋 Copy ID</button>
-<p id="connectionStatus" class="small">Connecting to server...</p>
-</div>
-<div class="card">
-<h3>📊 My Statistics</h3>
-<div class="grid">
-<div class="stat">Total Points<strong id="points">0</strong></div>
-<div class="stat">Games Played<strong id="played">0</strong></div>
-<div class="stat">Games Won<strong id="won">0</strong></div>
-<div class="stat">Games Lost<strong id="lost">0</strong></div>
-</div>
-</div>
-<div class="card">
-<h3>🎮 Solo Games</h3>
-<div class="grid">
-<button class="gamebtn" onclick="startSoloTic()">⭕<br>Tic-Tac-Toe</button>
-<button class="gamebtn" onclick="openFruit()">🍉<br>Fruit Slice</button>
-<button class="gamebtn" onclick="openRiddle()">🧠<br>Riddles</button>
-</div>
-</div>
-</section>
+<div class="card"><h2>Welcome to Gamers Arena!</h2><p class="small">Your Special User ID</p><h2 id="myID">Connecting...</h2><button onclick="copyID()">📋 Copy ID</button><p id="connectionStatus" class="small">Connecting to server...</p></div>
+<div class="card"><h3>📊 My Statistics</h3><div class="grid">
+<div class="stat">Total Points<strong id="points">0</strong></div><div class="stat">Games Played<strong id="played">0</strong></div>
+<div class="stat">Games Won<strong id="won">0</strong></div><div class="stat">Games Lost<strong id="lost">0</strong></div></div></div>
+<div class="card"><h3>🎮 Solo Games</h3><div class="grid">
+<button class="gamebtn" onclick="startSoloTic()">⭕<br>Tic-Tac-Toe</button><button class="gamebtn" onclick="openFruit()">🍉<br>Fruit Slice</button><button class="gamebtn" onclick="openRiddle()">🧠<br>Riddles</button>
+</div></div></section>
 
-<section id="connect" class="hidden">
-<div class="card">
-<h2>👥 Connect with Friends</h2>
-<p class="small">Enter your friend's Special User ID.</p>
-<input id="friendID" placeholder="Enter friend's GA ID">
-<button onclick="findFriend()">Find Player</button>
-<p id="friendMessage" class="small"></p>
-<div class="row">
+<section id="connect" class="hidden"><div class="card"><h2>👥 Connect with Friends</h2>
+<p class="small">Enter your friend's Special User ID. Both players must have Gamers Arena open.</p>
+<input id="friendID" placeholder="Enter friend's GA ID" autocomplete="off"><button onclick="findFriend()">Connect</button>
+<p id="friendMessage" class="small"></p><div class="row">
 <button id="ticInviteButton" class="hidden" onclick="sendInvite('Tic-Tac-Toe')">⭕ Invite to Tic-Tac-Toe</button>
 <button id="riddleInviteButton" class="hidden" onclick="sendInvite('Riddles')">🧠 Invite to Riddles</button>
-</div>
-</div>
-</section>
+</div></div></section>
 
-<section id="ticScreen" class="hidden">
-<div class="card jungle">
-<h2>🌿 Tic-Tac-Toe</h2>
-<p id="gameMode" class="small">Solo game</p>
-<p id="scoreText" class="small"></p>
-<div id="status">Your turn</div>
-<div id="board">
-<div class="cell" onclick="playCell(0)"></div><div class="cell" onclick="playCell(1)"></div><div class="cell" onclick="playCell(2)"></div>
+<section id="ticScreen" class="hidden"><div class="card jungle"><h2>🌿 Tic-Tac-Toe</h2><p id="gameMode" class="small">Solo game</p><p id="scoreText" class="small"></p><div id="status">Your turn</div>
+<div id="board"><div class="cell" onclick="playCell(0)"></div><div class="cell" onclick="playCell(1)"></div><div class="cell" onclick="playCell(2)"></div>
 <div class="cell" onclick="playCell(3)"></div><div class="cell" onclick="playCell(4)"></div><div class="cell" onclick="playCell(5)"></div>
-<div class="cell" onclick="playCell(6)"></div><div class="cell" onclick="playCell(7)"></div><div class="cell" onclick="playCell(8)"></div>
-</div>
-<div id="gameChat" class="chatbox hidden">
-<h3>💬 Game Chat</h3>
-<div id="chatMessages"></div>
-<div class="row"><input id="chatInput" placeholder="Write a message..." maxlength="250"><button onclick="sendChat()">Send</button></div>
-</div>
-<button class="secondary" onclick="backToPrevious()">Back</button>
-</div>
-</section>
+<div class="cell" onclick="playCell(6)"></div><div class="cell" onclick="playCell(7)"></div><div class="cell" onclick="playCell(8)"></div></div>
+<div id="gameChat" class="chatbox hidden"><h3>💬 Game Chat</h3><div id="chatMessages"></div><div class="row"><input id="chatInput" placeholder="Write a message..." maxlength="250"><button onclick="sendChat()">Send</button></div></div>
+<button class="secondary" onclick="backToPrevious()">Back</button></div></section>
 
-<section id="fruitScreen" class="hidden">
-<div class="card">
-<h2>🍉 Fruit Slice</h2>
-<div class="row">
-<div class="stat">Score<strong id="fruitScore">0</strong></div>
-<div class="stat">Time<strong id="fruitTime">20</strong></div>
-</div>
-<p class="small">Swipe your finger across the fruits to slice them!</p>
-<div id="fruitArea"><div id="blade"></div></div>
-<p id="fruitMessage">Press Start to begin.</p>
-<button onclick="startFruit()">Start Game</button>
-<button class="secondary" onclick="backToPrevious()">Back</button>
-</div>
-</section>
+<section id="fruitScreen" class="hidden"><div class="card"><h2>🍉 Fruit Slice</h2><div class="row">
+<div class="stat">Score<strong id="fruitScore">0</strong></div><div class="stat">Time<strong id="fruitTime">20</strong></div></div>
+<p class="small">Swipe your finger across the fruits to slice them!</p><div id="fruitArea"><div id="blade"></div></div>
+<p id="fruitMessage">Press Start to begin.</p><button onclick="startFruit()">Start Game</button><button class="secondary" onclick="backToPrevious()">Back</button></div></section>
 
-<section id="riddleScreen" class="hidden">
-<div class="card">
-<h2>🧠 Riddle Challenge</h2>
-<p class="small">Answer correctly to earn 10 points.</p>
-<p id="riddleQuestion"></p>
-<input id="riddleAnswer" placeholder="Type your answer">
-<button onclick="submitRiddle()">Submit Answer</button>
-<p id="riddleMessage"></p>
-<button class="secondary" onclick="backToPrevious()">Back</button>
-</div>
-</section>
+<section id="riddleScreen" class="hidden"><div class="card"><h2>🧠 Riddle Challenge</h2><p class="small">Answer correctly to earn 10 points.</p>
+<p id="riddleQuestion"></p><input id="riddleAnswer" placeholder="Type your answer"><button onclick="submitSoloRiddle()">Submit Answer</button>
+<p id="riddleMessage"></p><button class="secondary" onclick="backToPrevious()">Back</button></div></section>
 
-<section id="multiRiddleScreen" class="hidden">
-<div class="card">
-<h2>🧠 Multiplayer Riddles</h2>
-<p id="multiRiddleRound" class="small"></p>
-<p id="multiRiddleScore" class="small"></p>
-<p id="multiRiddleTurn"></p>
-<h3 id="multiRiddleQuestion"></h3>
-<input id="multiRiddleAnswer" placeholder="Your answer">
-<button id="multiRiddleSubmit" onclick="submitMultiRiddle()">Submit Answer</button>
-<p id="multiRiddleMessage"></p>
-<button class="secondary" onclick="backToPrevious()">Back</button>
-</div>
-</section>
+<section id="multiRiddleScreen" class="hidden"><div class="card"><h2>🧠 Multiplayer Riddles</h2>
+<p id="multiRiddleRound" class="small"></p><p id="multiRiddleScore" class="small"></p><p id="multiRiddleTurn"></p><h3 id="multiRiddleQuestion"></h3>
+<div class="noticebox" id="riddleNotices" aria-live="polite"><div class="small">Questions and opponent answers appear here.</div></div>
+<p id="multiRiddleTyping" class="typing"></p><input id="multiRiddleAnswer" placeholder="Type your answer" maxlength="100">
+<button id="multiRiddleSubmit" onclick="submitMultiRiddle()">Send Answer</button><p id="multiRiddleMessage"></p>
+<button class="secondary" onclick="backToPrevious()">Back</button></div></section>
 </main>
-
-<div id="incomingPopup" class="hidden">
-<div class="card popup">
-<h2>🎮 Game Invitation</h2>
-<p id="incomingText"></p>
-<button onclick="acceptInvite()">Accept</button>
-<button class="secondary" onclick="declineInvite()">Decline</button>
-</div>
-</div>
+<div id="incomingPopup" class="hidden"><div class="card popup"><h2>🎮 Game Invitation</h2><p id="incomingText"></p>
+<button onclick="acceptInvite()">Accept</button><button class="secondary" onclick="declineInvite()">Decline</button></div></div>
 
 <script>
-const socket=io();
-let myID=localStorage.getItem("ga_special_id")||"";
+const socket=io();let myID=localStorage.getItem("ga_special_id")||"";
 let targetFriend="",invitationID="",invitationGame="",currentRoom="",mySymbol="",opponentID="";
-let multiplayer=false,previousSection="dashboard";
-let board=Array(9).fill(""),gameActive=false,playerScore=0,computerScore=0;
+let multiplayer=false,previousSection="dashboard",board=Array(9).fill(""),gameActive=false,playerScore=0,computerScore=0;
 let fruitPoints=0,fruitSeconds=20,fruitSpawner=null,fruitClock=null,pointerDown=false,lastPointer=null;
-let currentRiddle=null,answered=false,riddleRoundId="";
-let multiRiddleTurn="",multiRiddleScores={},multiRiddleOver=false;
+let currentRiddle=null,answered=false,multiRiddleTurn="",multiRiddleScores={},multiRiddleOver=false;
 const fruitArea=document.getElementById("fruitArea"),blade=document.getElementById("blade");
 const fruitTypes=["🍉","🍊","🍎","🍌","🍍","🍓","🥝","🍇","🍑"];
 const riddles=[
-["What has keys but cannot open locks?","piano"],["What gets wetter as it dries?","towel"],
-["What has a face and two hands but no arms?","clock"],["What has one eye but cannot see?","needle"],
-["What goes up but never comes down?","age"],["What has a neck but no head?","bottle"],
-["What has many teeth but cannot bite?","comb"],["What travels around the world while staying in one corner?","stamp"],
-["What has words but never speaks?","book"],["What has legs but cannot walk?","table"],
-["What belongs to you but other people use it more?","name"],["What has a ring but no finger?","telephone"],
-["What comes down but never goes up?","rain"],["What has a head and a tail but no body?","coin"],
-["What can you catch but not throw?","cold"],["What is full of holes but still holds water?","sponge"],
-["What has cities but no houses?","map"],["What runs but never walks?","river"],
+["What has keys but cannot open locks?","piano"],["What gets wetter as it dries?","towel"],["What has a face and two hands but no arms?","clock"],
+["What has one eye but cannot see?","needle"],["What goes up but never comes down?","age"],["What has a neck but no head?","bottle"],
+["What has many teeth but cannot bite?","comb"],["What travels around the world while staying in one corner?","stamp"],["What has words but never speaks?","book"],
+["What has legs but cannot walk?","table"],["What belongs to you but other people use it more?","name"],["What has a ring but no finger?","telephone"],
+["What comes down but never goes up?","rain"],["What has a head and a tail but no body?","coin"],["What can you catch but not throw?","cold"],
+["What is full of holes but still holds water?","sponge"],["What has cities but no houses?","map"],["What runs but never walks?","river"],
 ["What can fill a room but takes up no space?","light"],["What begins with T, ends with T and has T in it?","teapot"],
-["What has branches but no fruit?","bank"],["What is always in front of you but cannot be seen?","future"],
-["What has a thumb and four fingers but is not alive?","glove"],["What has an end but no beginning?","stick"]
+["What has branches but no fruit?","bank"],["What is always in front of you but cannot be seen?","future"],["What has a thumb and four fingers but is not alive?","glove"],["What has an end but no beginning?","stick"]
 ];
-
 let stats={points:0,played:0,won:0,lost:0};
-function saveStats(){
- document.getElementById("points").textContent=stats.points;
- document.getElementById("played").textContent=stats.played;
- document.getElementById("won").textContent=stats.won;
- document.getElementById("lost").textContent=stats.lost;
-}
-function updateStats(data){stats={points:data.points||0,played:data.played||0,won:data.won||0,lost:data.lost||0};saveStats();}
-function showTab(tab){
- ["dashboard","connect","ticScreen","fruitScreen","riddleScreen","multiRiddleScreen"].forEach(x=>document.getElementById(x).classList.add("hidden"));
- document.getElementById(tab).classList.remove("hidden");
- document.getElementById("dashboardTab").classList.toggle("active",tab==="dashboard");
- document.getElementById("connectTab").classList.toggle("active",tab==="connect");
- previousSection=tab;
-}
-function showScreen(id){
- ["dashboard","connect","ticScreen","fruitScreen","riddleScreen","multiRiddleScreen"].forEach(x=>document.getElementById(x).classList.add("hidden"));
- document.getElementById(id).classList.remove("hidden");
-}
+function updateStats(d){stats={points:d.points||0,played:d.played||0,won:d.won||0,lost:d.lost||0};for(const k of ["points","played","won","lost"])document.getElementById(k).textContent=stats[k];}
+function showTab(tab){["dashboard","connect","ticScreen","fruitScreen","riddleScreen","multiRiddleScreen"].forEach(x=>document.getElementById(x).classList.add("hidden"));document.getElementById(tab).classList.remove("hidden");document.getElementById("dashboardTab").classList.toggle("active",tab==="dashboard");document.getElementById("connectTab").classList.toggle("active",tab==="connect");previousSection=tab;}
+function showScreen(id){["dashboard","connect","ticScreen","fruitScreen","riddleScreen","multiRiddleScreen"].forEach(x=>document.getElementById(x).classList.add("hidden"));document.getElementById(id).classList.remove("hidden");}
 function backToPrevious(){showTab(previousSection);}
-function copyID(){if(myID&&navigator.clipboard)navigator.clipboard.writeText(myID);}
-socket.on("connect",()=>{
- document.getElementById("connectionStatus").textContent="Connected to game server";
- socket.emit("register",{user_id:myID});
-});
+function copyID(){if(myID&&navigator.clipboard)navigator.clipboard.writeText(myID).then(()=>document.getElementById("connectionStatus").textContent="Special User ID copied.");}
+socket.on("connect",()=>{document.getElementById("connectionStatus").textContent="Connected to game server";socket.emit("register",{user_id:myID});});
 socket.on("disconnect",()=>document.getElementById("connectionStatus").textContent="Disconnected. Reconnecting...");
-socket.on("registered",data=>{
- myID=data.user_id;localStorage.setItem("ga_special_id",myID);
- document.getElementById("myID").textContent=myID;
-});
-socket.on("stats_update",updateStats);
-socket.on("error_message",data=>alert(data.message||"Something went wrong."));
-
-function findFriend(){
- targetFriend=document.getElementById("friendID").value.trim().toUpperCase();
- document.getElementById("friendMessage").textContent="Searching...";
- document.getElementById("ticInviteButton").classList.add("hidden");
- document.getElementById("riddleInviteButton").classList.add("hidden");
- socket.emit("connect_friend",{friend_id:targetFriend});
-}
-socket.on("friend_found",data=>{
- targetFriend=data.friend_id;
- document.getElementById("friendMessage").textContent="Player found! Choose a game.";
- document.getElementById("ticInviteButton").classList.remove("hidden");
- document.getElementById("riddleInviteButton").classList.remove("hidden");
-});
-socket.on("friend_not_found",data=>document.getElementById("friendMessage").textContent=data.message||"Player not found.");
+socket.on("registered",d=>{myID=d.user_id;localStorage.setItem("ga_special_id",myID);document.getElementById("myID").textContent=myID;});
+socket.on("stats_update",updateStats);socket.on("error_message",d=>alert(d.message||"Something went wrong."));
+function findFriend(){targetFriend=document.getElementById("friendID").value.trim().toUpperCase();if(!targetFriend){document.getElementById("friendMessage").textContent="Enter a Special User ID first.";return;}document.getElementById("friendMessage").textContent="Connecting...";document.getElementById("ticInviteButton").classList.add("hidden");document.getElementById("riddleInviteButton").classList.add("hidden");socket.emit("connect_friend",{friend_id:targetFriend});}
+socket.on("friend_found",d=>{targetFriend=d.friend_id;document.getElementById("friendMessage").textContent="Player connected! Choose a game.";document.getElementById("ticInviteButton").classList.remove("hidden");document.getElementById("riddleInviteButton").classList.remove("hidden");});
+socket.on("friend_not_found",d=>document.getElementById("friendMessage").textContent=d.message||"Player not found.");
 function sendInvite(game){socket.emit("send_invite",{friend_id:targetFriend,game});}
-socket.on("invite_sent",data=>document.getElementById("friendMessage").textContent="Invitation sent to "+data.friend_id);
-socket.on("incoming_invite",data=>{
- invitationID=data.invitation_id;invitationGame=data.game;
- document.getElementById("incomingText").textContent=data.from+" invited you to play "+data.game;
- document.getElementById("incomingPopup").classList.remove("hidden");
-});
-function acceptInvite(){
- document.getElementById("incomingPopup").classList.add("hidden");
- socket.emit("accept_invite",{invitation_id:invitationID});
-}
-function declineInvite(){
- document.getElementById("incomingPopup").classList.add("hidden");
- socket.emit("decline_invite",{invitation_id:invitationID});
-}
-socket.on("invite_declined",data=>alert(data.by+" declined your invitation."));
-
-function startSoloTic(){
- multiplayer=false;currentRoom="";mySymbol="X";board=Array(9).fill("");gameActive=true;
- document.getElementById("gameMode").textContent="Solo — playing against computer";
- document.getElementById("gameChat").classList.add("hidden");
- document.getElementById("status").textContent="Your turn";
- document.getElementById("scoreText").textContent="You: "+playerScore+" | Computer: "+computerScore;
- clearBoardStyle();drawBoard();showScreen("ticScreen");
-}
-socket.on("game_started",data=>{
- multiplayer=true;currentRoom=data.room;mySymbol=data.symbol;opponentID=data.opponent;
- board=data.board||Array(9).fill("");gameActive=true;previousSection="connect";
- document.getElementById("gameMode").textContent="Multiplayer with "+opponentID+" — You are "+mySymbol;
- document.getElementById("gameChat").classList.remove("hidden");
- document.getElementById("chatMessages").innerHTML="";
- document.getElementById("status").textContent=data.turn===mySymbol?"Your turn":"Opponent's turn";
- updateScoreboard(data.scores);clearBoardStyle();drawBoard();showScreen("ticScreen");
-});
-function playCell(i){
- if(!gameActive||board[i])return;
- if(multiplayer){socket.emit("make_move",{room:currentRoom,index:i});return;}
- board[i]="X";drawBoard();if(checkSoloEnd())return;
- document.getElementById("status").textContent="Computer's turn";gameActive=false;
- setTimeout(()=>{
-  const move=findComputerMove();if(move!==-1)board[move]="O";
-  drawBoard();gameActive=true;if(checkSoloEnd())return;
-  document.getElementById("status").textContent="Your turn";
- },450);
-}
-function findComputerMove(){
- let empty=board.map((v,i)=>v===""?i:-1).filter(i=>i!==-1);
- for(let i of empty){board[i]="O";if(getWinner(board))return i;board[i]="";}
- for(let i of empty){board[i]="X";if(getWinner(board)){board[i]="";return i;}board[i]="";}
- if(board[4]==="")return 4;
- return empty.length?empty[Math.floor(Math.random()*empty.length)]:-1;
-}
-function getWinner(b){
- const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
- for(let line of lines){const[a,c,d]=line;if(b[a]&&b[a]===b[c]&&b[a]===b[d])return{symbol:b[a],line};}
- return null;
-}
-function claimSolo(game,result){
- socket.emit("claim_reward",{game,result,round_id:crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()});
-}
-function checkSoloEnd(){
- const result=getWinner(board);
- if(result){
-  gameActive=false;
-  if(result.symbol==="X"){playerScore++;claimSolo("tic-tac-toe","win");announce("You won! You won!");document.getElementById("status").textContent="You won! +10 points";}
-  else{computerScore++;claimSolo("tic-tac-toe","loss");announce("Uh-oh, don't cry, you lost!");document.getElementById("status").textContent="You lost!";}
-  document.getElementById("scoreText").textContent="You: "+playerScore+" | Computer: "+computerScore;
-  setTimeout(startSoloTic,2200);return true;
- }
- if(board.every(Boolean)){gameActive=false;claimSolo("tic-tac-toe","draw");document.getElementById("status").textContent="It's a draw!";setTimeout(startSoloTic,2200);return true;}
- return false;
-}
-socket.on("board_update",data=>{
- if(data.room!==currentRoom)return;
- board=data.board;drawBoard();updateScoreboard(data.scores);clearBoardStyle();
- if(data.winner){
-  gameActive=false;
-  if(data.winner===mySymbol){document.getElementById("status").textContent="You won! You won!";announce("You won! You won!");}
-  else{document.getElementById("status").textContent="Uh-oh, don't cry, you lost!";announce("Uh-oh, don't cry, you lost!");}
-  if(data.winning_line)data.winning_line.forEach(i=>document.querySelectorAll(".cell")[i].style.background="#28744b");
-  if(data.players[0]===myID)setTimeout(()=>socket.emit("next_round",{room:currentRoom}),2300);
- }else if(data.draw){
-  gameActive=false;document.getElementById("status").textContent="It's a draw!";
-  if(data.players[0]===myID)setTimeout(()=>socket.emit("next_round",{room:currentRoom}),2300);
- }else{
-  gameActive=true;document.getElementById("status").textContent=data.turn===mySymbol?"Your turn":"Opponent's turn";
- }
-});
-socket.on("round_started",data=>{
- if(data.room!==currentRoom)return;
- board=data.board;gameActive=true;clearBoardStyle();drawBoard();updateScoreboard(data.scores);
- document.getElementById("status").textContent=data.turn===mySymbol?"Your turn":"Opponent's turn";
-});
-function drawBoard(){
- document.querySelectorAll(".cell").forEach((cell,i)=>{
-  cell.textContent=board[i];cell.style.color=board[i]==="X"?"#c0b5ff":"#79e6c2";
- });
-}
-function clearBoardStyle(){document.querySelectorAll(".cell").forEach(cell=>cell.style.background="#2a3b5a");}
-function updateScoreboard(scores){
- if(!scores)return;
- document.getElementById("scoreText").textContent=myID+": "+(scores[myID]||0)+" | "+opponentID+": "+(scores[opponentID]||0);
-}
-function announce(message){
- if("speechSynthesis"in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(message));}
-}
+socket.on("invite_sent",d=>document.getElementById("friendMessage").textContent="Invitation sent to "+d.friend_id);
+socket.on("incoming_invite",d=>{invitationID=d.invitation_id;invitationGame=d.game;document.getElementById("incomingText").textContent=d.from+" invited you to play "+d.game;document.getElementById("incomingPopup").classList.remove("hidden");});
+function acceptInvite(){document.getElementById("incomingPopup").classList.add("hidden");socket.emit("accept_invite",{invitation_id:invitationID});}
+function declineInvite(){document.getElementById("incomingPopup").classList.add("hidden");socket.emit("decline_invite",{invitation_id:invitationID});}
+socket.on("invite_declined",d=>alert(d.by+" declined your invitation."));
+function startSoloTic(){multiplayer=false;currentRoom="";mySymbol="X";board=Array(9).fill("");gameActive=true;document.getElementById("gameMode").textContent="Solo — playing against computer";document.getElementById("gameChat").classList.add("hidden");document.getElementById("status").textContent="Your turn";document.getElementById("scoreText").textContent="You: "+playerScore+" | Computer: "+computerScore;clearBoardStyle();drawBoard();showScreen("ticScreen");}
+socket.on("game_started",d=>{multiplayer=true;currentRoom=d.room;mySymbol=d.symbol;opponentID=d.opponent;board=d.board||Array(9).fill("");gameActive=true;previousSection="connect";document.getElementById("gameMode").textContent="Multiplayer with "+opponentID+" — You are "+mySymbol;document.getElementById("gameChat").classList.remove("hidden");document.getElementById("chatMessages").innerHTML="";document.getElementById("status").textContent=d.turn===mySymbol?"Your turn":"Opponent's turn";updateScoreboard(d.scores);clearBoardStyle();drawBoard();showScreen("ticScreen");});
+function playCell(i){if(!gameActive||board[i])return;if(multiplayer){socket.emit("make_move",{room:currentRoom,index:i});return;}board[i]="X";drawBoard();if(checkSoloEnd())return;document.getElementById("status").textContent="Computer's turn";gameActive=false;setTimeout(()=>{const m=findComputerMove();if(m!==-1)board[m]="O";drawBoard();gameActive=true;if(checkSoloEnd())return;document.getElementById("status").textContent="Your turn";},450);}
+function findComputerMove(){let e=board.map((v,i)=>v===""?i:-1).filter(i=>i!==-1);for(let i of e){board[i]="O";if(getWinner(board))return i;board[i]="";}for(let i of e){board[i]="X";if(getWinner(board)){board[i]="";return i;}board[i]="";}if(board[4]==="")return 4;return e.length?e[Math.floor(Math.random()*e.length)]:-1;}
+function getWinner(b){const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];for(let line of lines){const[a,c,d]=line;if(b[a]&&b[a]===b[c]&&b[a]===b[d])return{symbol:b[a],line};}return null;}
+function claimSolo(game,result){socket.emit("claim_reward",{game,result,round_id:crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()});}
+function checkSoloEnd(){const r=getWinner(board);if(r){gameActive=false;if(r.symbol==="X"){playerScore++;claimSolo("tic-tac-toe","win");document.getElementById("status").textContent="You won! +10 points";}else{computerScore++;claimSolo("tic-tac-toe","loss");document.getElementById("status").textContent="You lost!";}document.getElementById("scoreText").textContent="You: "+playerScore+" | Computer: "+computerScore;setTimeout(startSoloTic,2200);return true;}if(board.every(Boolean)){gameActive=false;claimSolo("tic-tac-toe","draw");document.getElementById("status").textContent="It's a draw!";setTimeout(startSoloTic,2200);return true;}return false;}
+socket.on("board_update",d=>{if(d.room!==currentRoom)return;board=d.board;drawBoard();updateScoreboard(d.scores);clearBoardStyle();if(d.winner){gameActive=false;document.getElementById("status").textContent=d.winner===mySymbol?"You won!":"You lost!";if(d.winning_line)d.winning_line.forEach(i=>document.querySelectorAll(".cell")[i].style.background="#28744b");if(d.players[0]===myID)setTimeout(()=>socket.emit("next_round",{room:currentRoom}),2300);}else if(d.draw){gameActive=false;document.getElementById("status").textContent="It's a draw!";if(d.players[0]===myID)setTimeout(()=>socket.emit("next_round",{room:currentRoom}),2300);}else{gameActive=true;document.getElementById("status").textContent=d.turn===mySymbol?"Your turn":"Opponent's turn";}});
+socket.on("round_started",d=>{if(d.room!==currentRoom)return;board=d.board;gameActive=true;clearBoardStyle();drawBoard();updateScoreboard(d.scores);document.getElementById("status").textContent=d.turn===mySymbol?"Your turn":"Opponent's turn";});
+function drawBoard(){document.querySelectorAll(".cell").forEach((c,i)=>{c.textContent=board[i];c.style.color=board[i]==="X"?"#c0b5ff":"#79e6c2";});}
+function clearBoardStyle(){document.querySelectorAll(".cell").forEach(c=>c.style.background="#2a3b5a");}
+function updateScoreboard(s){if(s)document.getElementById("scoreText").textContent=myID+": "+(s[myID]||0)+" | "+opponentID+": "+(s[opponentID]||0);}
 socket.on("opponent_disconnected",()=>{gameActive=false;document.getElementById("status").textContent="Your opponent disconnected.";});
-
-function sendChat(){
- const input=document.getElementById("chatInput"),message=input.value.trim();
- if(!message||!multiplayer||!currentRoom)return;
- socket.emit("game_chat",{room:currentRoom,message});input.value="";
-}
+function sendChat(){const i=document.getElementById("chatInput"),m=i.value.trim();if(!m||!multiplayer||!currentRoom)return;socket.emit("game_chat",{room:currentRoom,message:m});i.value="";}
 document.getElementById("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendChat();});
-socket.on("chat_message",data=>{
- const messages=document.getElementById("chatMessages"),line=document.createElement("div");
- line.className="chatline";const sender=document.createElement("b");
- sender.textContent=data.sender===myID?"You: ":data.sender+": ";
- const message=document.createElement("span");message.textContent=data.message;
- line.appendChild(sender);line.appendChild(message);messages.appendChild(line);messages.scrollTop=messages.scrollHeight;
-});
+socket.on("chat_message",d=>{const box=document.getElementById("chatMessages"),line=document.createElement("div"),b=document.createElement("b"),m=document.createElement("span");line.className="chatline";b.textContent=d.sender===myID?"You: ":d.sender+": ";m.textContent=d.message;line.appendChild(b);line.appendChild(m);box.appendChild(line);box.scrollTop=box.scrollHeight;});
 
-/* FRUIT SLICE */
+/* Fruit Slice */
 function openFruit(){previousSection="dashboard";showScreen("fruitScreen");startFruit();}
-function startFruit(){
- clearInterval(fruitSpawner);clearInterval(fruitClock);
- fruitArea.querySelectorAll(".fruit").forEach(f=>f.remove());
- fruitPoints=0;fruitSeconds=20;
- document.getElementById("fruitScore").textContent=0;
- document.getElementById("fruitTime").textContent=20;
- document.getElementById("fruitMessage").textContent="Swipe across the fruits!";
- fruitSpawner=setInterval(spawnFruit,650);
- fruitClock=setInterval(()=>{
-  fruitSeconds--;document.getElementById("fruitTime").textContent=fruitSeconds;
-  if(fruitSeconds<=0)endFruit();
- },1000);
-}
-function spawnFruit(){
- const fruit=document.createElement("span");fruit.className="fruit";
- fruit.textContent=fruitTypes[Math.floor(Math.random()*fruitTypes.length)];
- fruit.dataset.hit="no";fruit.style.left=(5+Math.random()*82)+"%";fruit.style.top=(8+Math.random()*75)+"%";
- fruitArea.appendChild(fruit);setTimeout(()=>fruit.remove(),2400);
-}
-function sliceAt(x,y){
- const rect=fruitArea.getBoundingClientRect(),localX=x-rect.left,localY=y-rect.top;
- [...fruitArea.querySelectorAll(".fruit")].forEach(fruit=>{
-  if(fruit.dataset.hit==="yes")return;
-  const r=fruit.getBoundingClientRect(),cx=r.left+r.width/2-rect.left,cy=r.top+r.height/2-rect.top;
-  if(Math.hypot(cx-localX,cy-localY)<48){
-   fruit.dataset.hit="yes";fruit.remove();fruitPoints++;
-   document.getElementById("fruitScore").textContent=fruitPoints;
-  }
- });
-}
-fruitArea.addEventListener("pointerdown",e=>{
- pointerDown=true;lastPointer={x:e.clientX,y:e.clientY};blade.style.display="block";sliceAt(e.clientX,e.clientY);
-});
-fruitArea.addEventListener("pointermove",e=>{
- if(!pointerDown)return;
- const rect=fruitArea.getBoundingClientRect(),dx=e.clientX-lastPointer.x,dy=e.clientY-lastPointer.y;
- const length=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)*180/Math.PI;
- blade.style.left=(lastPointer.x-rect.left)+"px";blade.style.top=(lastPointer.y-rect.top)+"px";
- blade.style.width=Math.max(30,length)+"px";blade.style.transform="rotate("+angle+"deg)";blade.style.display="block";
- const steps=Math.max(1,Math.ceil(length/12));
- for(let i=1;i<=steps;i++)sliceAt(lastPointer.x+dx*i/steps,lastPointer.y+dy*i/steps);
- lastPointer={x:e.clientX,y:e.clientY};
-});
-function stopSwipe(){pointerDown=false;blade.style.display="none";}
-fruitArea.addEventListener("pointerup",stopSwipe);
-fruitArea.addEventListener("pointercancel",stopSwipe);
-fruitArea.addEventListener("pointerleave",stopSwipe);
-function endFruit(){
- clearInterval(fruitSpawner);clearInterval(fruitClock);stopSwipe();
- const won=fruitPoints>=10;
- document.getElementById("fruitMessage").textContent=won?"You reached the target! +10 points 🎉":"Round over! Starting another round...";
- claimSolo("fruit",won?"win":"loss");
- setTimeout(()=>{if(!document.getElementById("fruitScreen").classList.contains("hidden"))startFruit();},2200);
-}
+function startFruit(){clearInterval(fruitSpawner);clearInterval(fruitClock);fruitArea.querySelectorAll(".fruit").forEach(f=>f.remove());fruitPoints=0;fruitSeconds=20;document.getElementById("fruitScore").textContent=0;document.getElementById("fruitTime").textContent=20;document.getElementById("fruitMessage").textContent="Swipe across the fruits!";fruitSpawner=setInterval(spawnFruit,650);fruitClock=setInterval(()=>{fruitSeconds--;document.getElementById("fruitTime").textContent=fruitSeconds;if(fruitSeconds<=0)endFruit();},1000);}
+function spawnFruit(){const f=document.createElement("span");f.className="fruit";f.textContent=fruitTypes[Math.floor(Math.random()*fruitTypes.length)];f.dataset.hit="no";f.style.left=(5+Math.random()*82)+"%";f.style.top=(8+Math.random()*75)+"%";fruitArea.appendChild(f);setTimeout(()=>f.remove(),2400);}
+function sliceAt(x,y){const r=fruitArea.getBoundingClientRect(),lx=x-r.left,ly=y-r.top;[...fruitArea.querySelectorAll(".fruit")].forEach(f=>{if(f.dataset.hit==="yes")return;const b=f.getBoundingClientRect(),cx=b.left+b.width/2-r.left,cy=b.top+b.height/2-r.top;if(Math.hypot(cx-lx,cy-ly)<48){f.dataset.hit="yes";f.remove();fruitPoints++;document.getElementById("fruitScore").textContent=fruitPoints;}});}
+fruitArea.addEventListener("pointerdown",e=>{pointerDown=true;lastPointer={x:e.clientX,y:e.clientY};blade.style.display="block";sliceAt(e.clientX,e.clientY);});
+fruitArea.addEventListener("pointermove",e=>{if(!pointerDown)return;const r=fruitArea.getBoundingClientRect(),dx=e.clientX-lastPointer.x,dy=e.clientY-lastPointer.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)*180/Math.PI;blade.style.left=(lastPointer.x-r.left)+"px";blade.style.top=(lastPointer.y-r.top)+"px";blade.style.width=Math.max(30,len)+"px";blade.style.transform="rotate("+angle+"deg)";blade.style.display="block";const steps=Math.max(1,Math.ceil(len/12));for(let i=1;i<=steps;i++)sliceAt(lastPointer.x+dx*i/steps,lastPointer.y+dy*i/steps);lastPointer={x:e.clientX,y:e.clientY};});
+function stopSwipe(){pointerDown=false;blade.style.display="none";}fruitArea.addEventListener("pointerup",stopSwipe);fruitArea.addEventListener("pointercancel",stopSwipe);fruitArea.addEventListener("pointerleave",stopSwipe);
+function endFruit(){clearInterval(fruitSpawner);clearInterval(fruitClock);stopSwipe();const won=fruitPoints>=10;document.getElementById("fruitMessage").textContent=won?"You reached the target! +10 points 🎉":"Round over! Starting another round...";claimSolo("fruit",won?"win":"loss");setTimeout(()=>{if(!document.getElementById("fruitScreen").classList.contains("hidden"))startFruit();},2200);}
 
-/* SOLO RIDDLES */
-function openRiddle(){previousSection="dashboard";showScreen("riddleScreen");nextRiddle();}
-function nextRiddle(){
- currentRiddle=riddles[Math.floor(Math.random()*riddles.length)];answered=false;
- document.getElementById("riddleQuestion").textContent=currentRiddle[0];
- document.getElementById("riddleAnswer").value="";
- document.getElementById("riddleMessage").textContent="";
-}
-function submitRiddle(){
- if(answered)return;
- const answer=document.getElementById("riddleAnswer").value.trim().toLowerCase();
- if(!answer){document.getElementById("riddleMessage").textContent="Enter an answer first.";return;}
- answered=true;
- const correct=answer===currentRiddle[1].toLowerCase();
- document.getElementById("riddleMessage").textContent=correct?"Correct! +10 points 🎉":"Not quite! Answer: "+currentRiddle[1];
- claimSolo("riddle",correct?"win":"loss");
- setTimeout(()=>{if(!document.getElementById("riddleScreen").classList.contains("hidden"))nextRiddle();},1800);
-}
+/* Solo Riddles */
+function openRiddle(){previousSection="dashboard";showScreen("riddleScreen");nextSoloRiddle();}
+function nextSoloRiddle(){currentRiddle=riddles[Math.floor(Math.random()*riddles.length)];answered=false;document.getElementById("riddleQuestion").textContent=currentRiddle[0];document.getElementById("riddleAnswer").value="";document.getElementById("riddleMessage").textContent="";}
+function submitSoloRiddle(){if(answered)return;const a=document.getElementById("riddleAnswer").value.trim().toLowerCase();if(!a){document.getElementById("riddleMessage").textContent="Enter an answer first.";return;}answered=true;const ok=a===currentRiddle[1].toLowerCase();document.getElementById("riddleMessage").textContent=ok?"Correct! +10 points 🎉":"Not quite! Answer: "+currentRiddle[1];claimSolo("riddle",ok?"win":"loss");setTimeout(()=>{if(!document.getElementById("riddleScreen").classList.contains("hidden"))nextSoloRiddle();},1800);}
 
-/* MULTIPLAYER RIDDLES */
-socket.on("riddle_game_started",data=>{
- currentRoom=data.room;opponentID=data.opponent;multiRiddleTurn=data.turn;
- multiRiddleScores=data.scores;multiRiddleOver=false;previousSection="connect";
- document.getElementById("multiRiddleQuestion").textContent=data.question;
- document.getElementById("multiRiddleRound").textContent="Question "+data.round+" of "+data.total;
- document.getElementById("multiRiddleMessage").textContent="";
- document.getElementById("multiRiddleAnswer").value="";
- updateMultiRiddle(data);showScreen("multiRiddleScreen");
-});
-function updateMultiRiddle(data){
- multiRiddleTurn=data.turn;multiRiddleScores=data.scores||multiRiddleScores;
- document.getElementById("multiRiddleScore").textContent=myID+": "+(multiRiddleScores[myID]||0)+" | "+opponentID+": "+(multiRiddleScores[opponentID]||0);
- document.getElementById("multiRiddleTurn").textContent=multiRiddleTurn===myID?"Your turn to answer":"Opponent's turn";
- document.getElementById("multiRiddleSubmit").disabled=multiRiddleTurn!==myID||multiRiddleOver;
-}
-function submitMultiRiddle(){
- const answer=document.getElementById("multiRiddleAnswer").value.trim();
- if(!answer||multiRiddleTurn!==myID||multiRiddleOver)return;
- socket.emit("submit_riddle",{room:currentRoom,answer});
- document.getElementById("multiRiddleSubmit").disabled=true;
-}
-socket.on("riddle_update",data=>{
- if(data.room!==currentRoom)return;
- document.getElementById("multiRiddleQuestion").textContent=data.question;
- document.getElementById("multiRiddleRound").textContent="Question "+data.round+" of "+data.total;
- document.getElementById("multiRiddleAnswer").value="";
- document.getElementById("multiRiddleMessage").textContent=
-  data.result==="correct"?"Correct answer! +10 points!":
-  data.result==="wrong_try_opponent"?"Incorrect. Your opponent gets a chance.":
-  data.result==="both_wrong"?"Neither player got it. Answer: "+data.answer:"";
- updateMultiRiddle(data);
-});
-socket.on("riddle_game_over",data=>{
- if(data.room!==currentRoom)return;
- multiRiddleOver=true;
- document.getElementById("multiRiddleSubmit").disabled=true;
- document.getElementById("multiRiddleMessage").textContent=
-  data.draw?"Game finished — it's a draw!":data.winner===myID?"You won the Riddle Challenge!":"Your opponent won the Riddle Challenge.";
-});
-</script>
-</body>
-</html>
+/* Multiplayer Riddles: notification panel + typing indicator */
+socket.on("riddle_game_started",d=>{currentRoom=d.room;opponentID=d.opponent;multiRiddleTurn=d.turn;multiRiddleScores=d.scores||{};multiRiddleOver=false;previousSection="connect";document.getElementById("riddleNotices").innerHTML='<div class="small">Game started. Questions and submitted answers appear here.</div>';document.getElementById("multiRiddleQuestion").textContent=d.question;document.getElementById("multiRiddleRound").textContent="Question "+d.round+" of "+d.total;document.getElementById("multiRiddleMessage").textContent="";document.getElementById("multiRiddleAnswer").value="";document.getElementById("multiRiddleTyping").textContent="";updateMultiRiddle(d);showScreen("multiRiddleScreen");});
+function updateMultiRiddle(d){multiRiddleTurn=d.turn;multiRiddleScores=d.scores||multiRiddleScores;document.getElementById("multiRiddleScore").textContent=myID+": "+(multiRiddleScores[myID]||0)+" | "+opponentID+": "+(multiRiddleScores[opponentID]||0);document.getElementById("multiRiddleTurn").textContent=multiRiddleTurn===myID?"Your turn to answer":"Opponent's turn";document.getElementById("multiRiddleSubmit").disabled=multiRiddleTurn!==myID||multiRiddleOver;}
+function submitMultiRiddle(){const i=document.getElementById("multiRiddleAnswer"),a=i.value.trim();if(!a||multiRiddleTurn!==myID||multiRiddleOver)return;socket.emit("submit_riddle",{room:currentRoom,answer:a});i.value="";document.getElementById("multiRiddleSubmit").disabled=true;socket.emit("riddle_typing",{room:currentRoom,typing:false});}
+const multiAnswerInput=document.getElementById("multiRiddleAnswer");
+multiAnswerInput.addEventListener("input",()=>{if(currentRoom&&!multiRiddleOver)socket.emit("riddle_typing",{room:currentRoom,typing:!!multiAnswerInput.value.trim()});});
+multiAnswerInput.addEventListener("keydown",e=>{if(e.key==="Enter")submitMultiRiddle();});
+socket.on("riddle_typing_status",d=>{document.getElementById("multiRiddleTyping").textContent=d.typing?(d.user_id+" is typing..."):"";});
+socket.on("riddle_answer_notice",d=>{if(d.room!==currentRoom)return;const box=document.getElementById("riddleNotices"),n=document.createElement("div");n.className="notice";n.textContent="Question: "+d.question+" | "+(d.by===myID?"You":d.by)+" answered: "+d.answer;box.appendChild(n);box.scrollTop=box.scrollHeight;});
+socket.on("riddle_update",d=>{if(d.room!==currentRoom)return;document.getElementById("multiRiddleQuestion").textContent=d.question;document.getElementById("multiRiddleRound").textContent="Question "+d.round+" of "+d.total;document.getElementById("multiRiddleAnswer").value="";document.getElementById("multiRiddleMessage").textContent=d.result==="correct"?"Correct answer! Point awarded.":d.result==="wrong_try_opponent"?"Incorrect. Your opponent gets a chance.":d.result==="both_wrong"?"Neither player got it. Answer: "+d.answer:"";updateMultiRiddle(d);});
+socket.on("riddle_game_over",d=>{if(d.room!==currentRoom)return;multiRiddleOver=true;document.getElementById("multiRiddleSubmit").disabled=true;document.getElementById("multiRiddleMessage").textContent=d.draw?"Game finished — it's a draw!":d.winner===myID?"You won the Riddle Challenge!":"Your opponent won the Riddle Challenge.";document.getElementById("multiRiddleTurn").textContent="Final score";document.getElementById("multiRiddleScore").textContent=myID+": "+(d.scores[myID]||0)+" | "+opponentID+": "+(d.scores[opponentID]||0);});
+</script></body></html>
