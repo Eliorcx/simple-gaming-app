@@ -359,9 +359,8 @@ def send_invite(data):
     friend_id = str(data.get("friend_id", "")).upper().strip()
     game_name = str(data.get("game", "Tic-Tac-Toe"))
 
-    # Tic-Tac-Toe is the only game available for player invitations.
-    if game_name != "Tic-Tac-Toe":
-        emit("error_message", {"message": "Only Tic-Tac-Toe invitations are available."})
+    if game_name not in ("Tic-Tac-Toe", "Riddles"):
+        emit("error_message", {"message": "Invalid game invitation."})
         return
 
     if not my_id or friend_id == my_id:
@@ -401,7 +400,7 @@ def accept_invite(data):
         not my_id
         or not invitation
         or invitation.get("to") != my_id
-        or invitation.get("game") != "Tic-Tac-Toe"
+        or invitation.get("game") not in ("Tic-Tac-Toe", "Riddles")
     ):
         emit("error_message", {"message": "Invitation is unavailable."})
         return
@@ -417,31 +416,60 @@ def accept_invite(data):
         return
 
     room = str(uuid.uuid4())
-    game = {
-        "type": "tic",
-        "players": [first_id, second_id],
-        "sids": {first_id: first_sid, second_id: second_sid},
-        "symbols": {first_id: "X", second_id: "O"},
-        "board": [""] * 9,
-        "turn": "X",
-        "finished": False,
-        "scores": {first_id: 0, second_id: 0},
-        "round_id": str(uuid.uuid4())
-    }
-    games[room] = game
+    game_name = invitation["game"]
 
     join_room(room, sid=first_sid)
     join_room(room, sid=second_sid)
 
-    for player, sid in ((first_id, first_sid), (second_id, second_sid)):
-        socketio.emit("game_started", {
-            "room": room,
-            "symbol": game["symbols"][player],
-            "opponent": second_id if player == first_id else first_id,
-            "board": game["board"],
+    if game_name == "Tic-Tac-Toe":
+        game = {
+            "type": "tic",
+            "players": [first_id, second_id],
+            "sids": {first_id: first_sid, second_id: second_sid},
+            "symbols": {first_id: "X", second_id: "O"},
+            "board": [""] * 9,
             "turn": "X",
-            "scores": game["scores"]
-        }, to=sid)
+            "finished": False,
+            "scores": {first_id: 0, second_id: 0},
+            "round_id": str(uuid.uuid4())
+        }
+        games[room] = game
+
+        for player, sid in ((first_id, first_sid), (second_id, second_sid)):
+            socketio.emit("game_started", {
+                "room": room,
+                "symbol": game["symbols"][player],
+                "opponent": second_id if player == first_id else first_id,
+                "board": game["board"],
+                "turn": "X",
+                "scores": game["scores"]
+            }, to=sid)
+    else:
+        questions = random.sample(RIDDLES, min(8, len(RIDDLES)))
+        game = {
+            "type": "riddles",
+            "players": [first_id, second_id],
+            "sids": {first_id: first_sid, second_id: second_sid},
+            "scores": {first_id: 0, second_id: 0},
+            "questions": questions,
+            "question_index": 0,
+            "turn": first_id,
+            "wrong_first": False,
+            "finished": False,
+            "round_id": str(uuid.uuid4())
+        }
+        games[room] = game
+
+        for player, sid in ((first_id, first_sid), (second_id, second_sid)):
+            socketio.emit("riddle_game_started", {
+                "room": room,
+                "opponent": second_id if player == first_id else first_id,
+                "turn": first_id,
+                "scores": game["scores"],
+                "question": questions[0][0],
+                "round": 1,
+                "total": len(questions)
+            }, to=sid)
 
     invitations.pop(invitation_id, None)
 
@@ -583,6 +611,142 @@ def claim_reward(data):
         return
 
     award_game(my_id, result, game_name + "-" + round_id)
+
+
+@socketio.on("riddle_typing")
+def riddle_typing(data):
+    my_id = current_user()
+    data = data or {}
+    room = str(data.get("room", ""))
+    game = games.get(room)
+    if not game or game.get("type") != "riddles" or my_id not in game["players"]:
+        return
+    socketio.emit("riddle_typing_status", {
+        "user_id": my_id,
+        "typing": bool(data.get("typing"))
+    }, room=room, include_self=False)
+
+
+@socketio.on("submit_riddle")
+def submit_riddle(data):
+    my_id = current_user()
+    data = data or {}
+    room = str(data.get("room", ""))
+    answer = str(data.get("answer", "")).strip()[:100]
+    game = games.get(room)
+
+    if (
+        not game or game.get("type") != "riddles"
+        or my_id not in game["players"]
+        or game["finished"] or game["turn"] != my_id
+        or not answer
+    ):
+        return
+
+    question, correct_answer = game["questions"][game["question_index"]]
+    is_correct = answer.casefold() == correct_answer.casefold()
+    opponent = next(player for player in game["players"] if player != my_id)
+
+    # Notify both players with the question and the answer just submitted.
+    socketio.emit("riddle_answer_notice", {
+        "room": room,
+        "question": question,
+        "answer": answer,
+        "by": my_id,
+        "correct": is_correct
+    }, room=room)
+
+    if is_correct:
+        game["scores"][my_id] += 1
+        game["question_index"] += 1
+        game["wrong_first"] = False
+        if game["question_index"] >= len(game["questions"]):
+            game["finished"] = True
+            first_score = game["scores"][game["players"][0]]
+            second_score = game["scores"][game["players"][1]]
+            winner = None
+            if first_score != second_score:
+                winner = game["players"][0] if first_score > second_score else game["players"][1]
+                loser = next(player for player in game["players"] if player != winner)
+                award_game(winner, "win", game["round_id"] + "-winner")
+                award_game(loser, "loss", game["round_id"] + "-loser")
+            else:
+                for player in game["players"]:
+                    award_game(player, "draw", game["round_id"] + "-" + player)
+
+            socketio.emit("riddle_game_over", {
+                "room": room,
+                "scores": game["scores"],
+                "winner": winner,
+                "draw": winner is None
+            }, room=room)
+            return
+
+        # Alternate who gets the first attempt on the next question.
+        game["turn"] = opponent if game["players"].index(my_id) == 0 else game["players"][0]
+        next_question = game["questions"][game["question_index"]][0]
+        payload = {
+            "room": room,
+            "question": next_question,
+            "round": game["question_index"] + 1,
+            "total": len(game["questions"]),
+            "turn": game["turn"],
+            "scores": game["scores"],
+            "result": "correct",
+            "answer": correct_answer
+        }
+    else:
+        if not game["wrong_first"]:
+            game["wrong_first"] = True
+            game["turn"] = opponent
+            payload = {
+                "room": room,
+                "question": question,
+                "round": game["question_index"] + 1,
+                "total": len(game["questions"]),
+                "turn": game["turn"],
+                "scores": game["scores"],
+                "result": "wrong_try_opponent",
+                "answer": correct_answer
+            }
+        else:
+            game["question_index"] += 1
+            game["wrong_first"] = False
+            if game["question_index"] >= len(game["questions"]):
+                game["finished"] = True
+                first_score = game["scores"][game["players"][0]]
+                second_score = game["scores"][game["players"][1]]
+                winner = None
+                if first_score != second_score:
+                    winner = game["players"][0] if first_score > second_score else game["players"][1]
+                    loser = next(player for player in game["players"] if player != winner)
+                    award_game(winner, "win", game["round_id"] + "-winner")
+                    award_game(loser, "loss", game["round_id"] + "-loser")
+                else:
+                    for player in game["players"]:
+                        award_game(player, "draw", game["round_id"] + "-" + player)
+                socketio.emit("riddle_game_over", {
+                    "room": room,
+                    "scores": game["scores"],
+                    "winner": winner,
+                    "draw": winner is None
+                }, room=room)
+                return
+
+            next_question = game["questions"][game["question_index"]][0]
+            game["turn"] = game["players"][game["question_index"] % 2]
+            payload = {
+                "room": room,
+                "question": next_question,
+                "round": game["question_index"] + 1,
+                "total": len(game["questions"]),
+                "turn": game["turn"],
+                "scores": game["scores"],
+                "result": "both_wrong",
+                "answer": correct_answer
+            }
+
+    socketio.emit("riddle_update", payload, room=room)
 
 
 @socketio.on("disconnect")
